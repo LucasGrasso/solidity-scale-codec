@@ -140,6 +140,30 @@ npx hardhat test solidity
 npx hardhat test nodejs
 ```
 
+## Formal Verification
+
+The project includes formal verification tests using [Halmos](https://github.com/a16z/halmos), which proves codec properties hold for **all** possible inputs (not just random samples).
+
+### Prerequisites
+
+- [Foundry](https://getfoundry.sh/) (forge ≥ 1.7)
+- Halmos: `pip install halmos` or `uv pip install halmos`
+
+### Running all FV tests
+
+```shell
+halmos --root . --loop 32
+```
+
+Run a specific module:
+
+```shell
+halmos --root . --contract LittleEndianFvTest
+halmos --root . --contract CompactFvTest --loop 32
+```
+
+> Note: `--loop 32` is sufficient for Compact big-int mode for `uint256` (payload ≤ 32 bytes). Other tests work without it.
+
 ## Contributing
 
 Contributions are welcome! Please see the [CONTRIBUTING.md](CONTRIBUTING.md) file for guidelines on how to contribute to this project, including how to write changesets for versioning and changelog management.

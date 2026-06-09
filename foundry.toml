@@ -1,6 +1,19 @@
 [profile.default]
 src = "src"
+out = "out"
+test = "test"
 remappings = [
     "forge-std/=node_modules/forge-std/src/"
 ]
 solc_version = "0.8.28"
+via_ir = true
+
+[profile.halmos]
+src = "src"
+out = "out"
+test = "test/formal"
+remappings = [
+    "forge-std/=node_modules/forge-std/src/"
+]
+solc_version = "0.8.28"
+via_ir = true
