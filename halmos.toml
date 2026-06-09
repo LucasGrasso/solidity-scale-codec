@@ -1,0 +1,3 @@
+[global]
+solver-timeout-assertion = 300
+match-contract = "FvTest"
