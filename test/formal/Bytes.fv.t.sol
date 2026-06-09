@@ -91,7 +91,11 @@ contract BytesFvTest is Test {
         bytes memory input = abi.encodePacked(raw);
         bytes memory encoded = Bytes.encode(input);
         (bytes memory decoded, ) = Bytes.decode(encoded);
-        assertEq(keccak256(decoded), keccak256(input));
+
+        assertEq(decoded.length, input.length);
+        for (uint256 i = 0; i < 8; i++) {
+            assertEq(decoded[i], input[i]);
+        }
     }
 
     function check_Bytes_compactPrefix_8(bytes8 raw) public pure {

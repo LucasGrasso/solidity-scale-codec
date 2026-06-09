@@ -152,17 +152,17 @@ The project includes formal verification tests using [Halmos](https://github.com
 ### Running all FV tests
 
 ```shell
-halmos --root . --loop 67
+halmos --root . --loop 32
 ```
 
 Run a specific module:
 
 ```shell
 halmos --root . --contract LittleEndianFvTest
-halmos --root . --contract CompactFvTest --loop 67
+halmos --root . --contract CompactFvTest --loop 32
 ```
 
-> Note: `--loop 67` is required for Compact big-int mode (up to 67 bytes). Other tests work without it.
+> Note: `--loop 32` is sufficient for Compact big-int mode for `uint256` (payload ≤ 32 bytes). Other tests work without it.
 
 ## Contributing
 

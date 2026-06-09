@@ -85,7 +85,17 @@ contract CompactFvTest is Test {
     function check_big_modeBits(uint256 x) public pure {
         vm.assume(x >= 1073741824);
         bytes memory e = Compact.encode(x);
-        assertEq(uint8(e[0]) & 0x03, 0x03);
+
+        uint8 m = 0;
+        uint256 tmp = x;
+        while (tmp > 0) {
+            tmp >>= 8;
+            m++;
+        }
+        if (m < 4) m = 4;
+
+        assertEq(e.length, 1 + uint256(m));
+        assertEq(uint8(e[0]), uint8(((m - 4) << 2) | 0x03));
     }
 
     function check_big_size(uint256 x) public pure {

@@ -20,7 +20,7 @@ import {Compact} from "../../src/Scale/Compact/Compact.sol";
 /// @title Array – Formal Verification
 /// @dev Properties verified (bounded to 2-element arrays):
 ///   - Round-trip: decode(encode(arr)) == arr
-///   - Compact length prefix: first bytes encode array length
+///   - Compact length prefix: first bytes encode array length (checked for U8Arr as representative)
 ///   - Size consistency: encodedSizeAt(encode(arr), 0) == encode(arr).length
 contract ArrayFvTest is Test {
     // ===== U8Arr =====
