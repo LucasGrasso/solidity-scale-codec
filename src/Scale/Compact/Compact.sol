@@ -4,6 +4,7 @@ pragma solidity ^0.8.28;
 import {LittleEndianU16} from "../../LittleEndian/LittleEndianU16.sol";
 import {LittleEndianU32} from "../../LittleEndian/LittleEndianU32.sol";
 import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
+import {BytesUtils} from "../../Utils/BytesUtils.sol";
 
 /// @title Compact
 /// @notice SCALE Compact encoding for space-efficient unsigned integer representation
@@ -170,16 +171,16 @@ library Compact {
         uint8 bytesNeeded = _bytesNeeded(value);
         uint8 header = ((bytesNeeded - 4) << 2) | MODE_BIG;
 
-        bytes memory result = new bytes(1 + bytesNeeded);
-        result[0] = bytes1(header);
-
-        uint256 v = value;
-        for (uint8 i = 0; i < bytesNeeded; ++i) {
-            result[1 + i] = bytes1(uint8(v & 0xFF));
-            v >>= 8;
-        }
-
-        return result;
+        // The unused high bytes of the little-endian word are zero, and are cut off.
+        return
+            BytesUtils.copy(
+                abi.encodePacked(
+                    header,
+                    LittleEndianU256.toLittleEndian(value)
+                ),
+                0,
+                1 + uint256(bytesNeeded)
+            );
     }
 
     /// @dev Calculate minimum bytes needed to represent value in big-int mode (excluding header)

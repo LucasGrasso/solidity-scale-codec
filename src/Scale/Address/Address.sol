@@ -46,10 +46,10 @@ library Address {
         if (data.length < offset + 20) {
             revert InvalidAddressLength();
         }
-        bytes memory addrBytes = new bytes(20);
-        for (uint256 i = 0; i < 20; ++i) {
-            addrBytes[i] = data[offset + i];
+        bytes20 value;
+        assembly ("memory-safe") {
+            value := mload(add(add(data, 32), offset))
         }
-        return address(bytes20(addrBytes));
+        return address(value);
     }
 }

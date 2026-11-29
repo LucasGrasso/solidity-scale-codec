@@ -78,6 +78,18 @@ Fix encoding bug for negative int8 values.
 
 ---
 
+## Gas Benchmarks
+
+When changing encoding or decoding code, compare gas use before and after:
+
+```bash
+npx hardhat test solidity test/benchmarks/Gas.t.sol
+```
+
+Include small inputs in the comparison. Hand-written copies can cost more than the compiler's when there is little to copy.
+
+---
+
 ## CI Checks
 
 All PRs run the following checks automatically:

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.28;
 
 import {VersionedXcm, XcmVersion} from "./VersionedXcm.sol";
+import {BytesUtils} from "../../Utils/BytesUtils.sol";
 import {Xcm as XcmV5} from "../v5/Xcm/Xcm.sol";
 import {XcmCodec as XcmV5Codec} from "../v5/Xcm/XcmCodec.sol";
 
@@ -62,9 +63,7 @@ library VersionedXcmCodec {
             xcmByteLength = XcmV5Codec.encodedSizeAt(data, offset + 1);
             if (data.length < offset + 1 + xcmByteLength)
                 revert InvalidVersionedXcmLength();
-            xcmBytes = new bytes(xcmByteLength);
-            for (uint256 i = 0; i < xcmByteLength; ++i)
-                xcmBytes[i] = data[offset + 1 + i];
+            xcmBytes = BytesUtils.copy(data, offset + 1, xcmByteLength);
             versionedXcm = VersionedXcm({version: version, xcm: xcmBytes});
             bytesRead = 1 + xcmByteLength;
         } else {

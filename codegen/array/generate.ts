@@ -20,19 +20,25 @@ if (!existsSync(output_dir)) {
 
 console.log(`Generating Arrays...`);
 for (const { metaType, type, Type, size } of config.arrays) {
-  const output = template
+  // The element's SCALE encoding, left-aligned in a word and padded with zeros.
+  const element =
+    metaType === "Bool"
+      ? "bytes32(arr[i] ? bytes1(0x01) : bytes1(0x00))"
+      : `bytes32(${Type}.toLittleEndian(arr[i]))`;
+
+  let output = template
+    .replaceAll("{{element}}", element)
     .replaceAll("{{metaType}}", metaType)
     .replaceAll("{{type}}", type)
     .replaceAll("{{Type}}", Type)
     .replaceAll("{{size}}", size.toString());
 
-  const lines = output.split("\n");
   if (size === 1) {
-    lines[62] = `\t\t\t++pos;`;
+    output = output.replaceAll("pos += 1;", "++pos;");
   }
 
   const filename = `${Type}Arr.sol`;
-  writeFileSync(path.join(output_dir, filename), lines.join("\n"));
+  writeFileSync(path.join(output_dir, filename), output);
   console.log(`• Successfully Generated ${filename}`);
 }
 

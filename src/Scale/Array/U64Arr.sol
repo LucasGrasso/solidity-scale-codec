@@ -10,15 +10,27 @@ import {U64} from "../Unsigned/U64.sol";
 library U64Arr {
     error InvalidU64ArrLength();
 
-    using U64 for uint64;
-
     /// @notice Encodes an `uint64[]` into SCALE format.
     /// @param arr The array of `uint64` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(uint64[] memory arr) internal pure returns (bytes memory) {
-        bytes memory result = Compact.encode(arr.length);
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * 8;
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
         for (uint256 i = 0; i < arr.length; ++i) {
-            result = bytes.concat(result, arr[i].encode());
+            bytes32 element = bytes32(U64.toLittleEndian(arr[i]));
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            pos += 8;
         }
         return result;
     }

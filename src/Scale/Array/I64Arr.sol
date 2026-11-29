@@ -10,15 +10,27 @@ import {I64} from "../Signed/I64.sol";
 library I64Arr {
     error InvalidI64ArrLength();
 
-    using I64 for int64;
-
     /// @notice Encodes an `int64[]` into SCALE format.
     /// @param arr The array of `int64` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(int64[] memory arr) internal pure returns (bytes memory) {
-        bytes memory result = Compact.encode(arr.length);
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * 8;
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
         for (uint256 i = 0; i < arr.length; ++i) {
-            result = bytes.concat(result, arr[i].encode());
+            bytes32 element = bytes32(I64.toLittleEndian(arr[i]));
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            pos += 8;
         }
         return result;
     }

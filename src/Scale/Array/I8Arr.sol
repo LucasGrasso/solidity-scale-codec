@@ -10,15 +10,27 @@ import {I8} from "../Signed/I8.sol";
 library I8Arr {
     error InvalidI8ArrLength();
 
-    using I8 for int8;
-
     /// @notice Encodes an `int8[]` into SCALE format.
     /// @param arr The array of `int8` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(int8[] memory arr) internal pure returns (bytes memory) {
-        bytes memory result = Compact.encode(arr.length);
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * 1;
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
         for (uint256 i = 0; i < arr.length; ++i) {
-            result = bytes.concat(result, arr[i].encode());
+            bytes32 element = bytes32(I8.toLittleEndian(arr[i]));
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            ++pos;
         }
         return result;
     }

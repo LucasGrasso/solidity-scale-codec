@@ -2,6 +2,7 @@
 pragma solidity ^0.8.28;
 
 import {Compact} from "../../Scale/Compact.sol";
+import {BytesUtils} from "../../Utils/BytesUtils.sol";
 
 /// @title Scale Codec for the `bytes` type.
 /// @notice SCALE-compliant encoder/decoder for the `bytes` type.
@@ -54,10 +55,7 @@ library Bytes {
         if (data.length < offset + lengthBytes + length) {
             revert InvalidBytesLength();
         }
-        value = new bytes(length);
+        value = BytesUtils.copy(data, offset + lengthBytes, length);
         bytesRead = lengthBytes + length;
-        for (uint256 i = 0; i < length; ++i) {
-            value[i] = data[offset + lengthBytes + i];
-        }
     }
 }
