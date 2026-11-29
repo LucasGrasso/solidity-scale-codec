@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.28;
 
-import {LittleEndianU64} from "../../../LittleEndian/LittleEndianU64.sol";
+import {U64} from "../../../Scale/Unsigned/U64.sol";
 import {XcmError, XcmErrorVariant, TrapErrorParams} from "./XcmError.sol";
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 
@@ -74,7 +74,7 @@ library XcmErrorCodec {
         XcmError memory e
     ) internal pure returns (TrapErrorParams memory params) {
         _assertVariant(e, XcmErrorVariant.Trap);
-        params.code = LittleEndianU64.fromLittleEndian(e.payload, 0);
+        params.code = U64.decode(e.payload);
     }
 
     function _assertVariant(

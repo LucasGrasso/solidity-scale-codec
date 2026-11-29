@@ -70,7 +70,12 @@ import {WeightCodec} from "../Weight/WeightCodec.sol";
 import {WeightLimitCodec} from "../WeightLimit/WeightLimitCodec.sol";
 import {HintCodec} from "../Hint/HintCodec.sol";
 import {MaybeErrorCodeCodec} from "../../v3/MaybeErrorCode/MaybeErrorCodeCodec.sol";
-import {MAX_ASSET_TRANSFER_FILTERS, HINT_NUM_VARIANTS} from "../Constants.sol";
+import {
+    MAX_ASSET_TRANSFER_FILTERS,
+    HINT_NUM_VARIANTS,
+    MAX_XCM_DECODE_DEPTH,
+    MAX_INSTRUCTIONS_TO_DECODE
+} from "../Constants.sol";
 
 import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Bool} from "../../../Scale/Bool/Bool.sol";
@@ -89,6 +94,8 @@ library InstructionCodec {
     error InvalidInstructionLength();
     error InvalidInstructionVariant(uint8 variant);
     error InvalidInstructionPayload();
+    error XcmNestingTooDeep();
+    error TooManyInstructions(uint256 count);
 
     /// @notice Encodes an `Instruction` into SCALE bytes.
     /// @param instruction The `Instruction` struct to encode.
@@ -108,7 +115,30 @@ library InstructionCodec {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256) {
+        (uint256 size, ) = sizeAndCountAt(data, offset);
+        return size;
+    }
+
+    /// @notice Like `encodedSizeAt`, but also counts the instructions, for enforcing `MAX_INSTRUCTIONS_TO_DECODE`.
+    /// @param data The byte sequence containing the encoded instruction.
+    /// @param offset The starting index in `data` from which to calculate size.
+    /// @return size The number of bytes occupied by the encoded instruction.
+    /// @return count This instruction plus all instructions nested inside it.
+    function sizeAndCountAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 size, uint256 count) {
+        return _sizeAndCountAt(data, offset, 1);
+    }
+
+    /// @dev `depth` is the nesting level of the XCM program that holds this instruction.
+    function _sizeAndCountAt(
+        bytes memory data,
+        uint256 offset,
+        uint256 depth
+    ) private pure returns (uint256 size, uint256 count) {
         if (data.length < offset + 1) revert InvalidInstructionLength();
+        count = 1;
 
         uint8 variantRaw = uint8(data[offset]);
         if (variantRaw > uint8(type(InstructionVariant).max)) {
@@ -151,7 +181,13 @@ library InstructionCodec {
                 pos += AssetFilterCodec.encodedSizeAt(data, pos);
                 pos += LocationCodec.encodedSizeAt(data, pos);
             }
-            pos += _xcmEncodedSizeAt(data, pos);
+            (uint256 xcmSize, uint256 xcmCount) = _xcmSizeAndCountAt(
+                data,
+                pos,
+                depth + 1
+            );
+            pos += xcmSize;
+            count += xcmCount;
         } else if (variant == InstructionVariant.Transact) {
             pos += OriginKindCodec.encodedSizeAt(data, pos);
             bool hasFallbackMaxWeight = Bool.decodeAt(data, pos);
@@ -179,7 +215,7 @@ library InstructionCodec {
             variant == InstructionVariant.ClearTopic
         ) {
             // no payload
-            return pos - offset;
+            return (pos - offset, count);
         } else if (variant == InstructionVariant.DescendOrigin) {
             pos += JunctionsCodec.encodedSizeAt(data, pos);
         } else if (
@@ -193,6 +229,7 @@ library InstructionCodec {
         } else if (variant == InstructionVariant.ExchangeAsset) {
             pos += AssetFilterCodec.encodedSizeAt(data, pos);
             pos += AssetsCodec.encodedSizeAt(data, pos);
+            Bool.decodeAt(data, pos); // maximal
             ++pos;
         } else if (variant == InstructionVariant.ReportHolding) {
             pos += QueryResponseInfoCodec.encodedSizeAt(data, pos);
@@ -204,7 +241,13 @@ library InstructionCodec {
             variant == InstructionVariant.SetErrorHandler ||
             variant == InstructionVariant.SetAppendix
         ) {
-            pos += _xcmEncodedSizeAt(data, pos);
+            (uint256 xcmSize, uint256 xcmCount) = _xcmSizeAndCountAt(
+                data,
+                pos,
+                depth + 1
+            );
+            pos += xcmSize;
+            count += xcmCount;
         } else if (variant == InstructionVariant.ClaimAsset) {
             pos += AssetsCodec.encodedSizeAt(data, pos);
             pos += LocationCodec.encodedSizeAt(data, pos);
@@ -242,7 +285,13 @@ library InstructionCodec {
         } else if (variant == InstructionVariant.ExportMessage) {
             pos += NetworkIdCodec.encodedSizeAt(data, pos);
             pos += JunctionsCodec.encodedSizeAt(data, pos);
-            pos += _xcmEncodedSizeAt(data, pos);
+            (uint256 xcmSize, uint256 xcmCount) = _xcmSizeAndCountAt(
+                data,
+                pos,
+                depth + 1
+            );
+            pos += xcmSize;
+            count += xcmCount;
         } else if (
             variant == InstructionVariant.LockAsset ||
             variant == InstructionVariant.UnlockAsset ||
@@ -252,6 +301,7 @@ library InstructionCodec {
             pos += AssetCodec.encodedSizeAt(data, pos);
             pos += LocationCodec.encodedSizeAt(data, pos);
         } else if (variant == InstructionVariant.SetFeesMode) {
+            Bool.decodeAt(data, pos); // jitWithdraw
             ++pos;
         } else if (variant == InstructionVariant.SetTopic) {
             if (data.length < pos + 32) revert InvalidInstructionPayload();
@@ -274,7 +324,8 @@ library InstructionCodec {
             if (hasRemoteFees) {
                 pos += AssetTransferFilterCodec.encodedSizeAt(data, pos);
             }
-            ++pos; // preserveOrigin bool
+            Bool.decodeAt(data, pos); // preserveOrigin
+            ++pos;
             (uint256 assetsCount, uint256 assetsCountBytes) = Compact.decodeAt(
                 data,
                 pos
@@ -286,14 +337,26 @@ library InstructionCodec {
             for (uint256 i = 0; i < assetsCount; ++i) {
                 pos += AssetTransferFilterCodec.encodedSizeAt(data, pos);
             }
-            pos += _xcmEncodedSizeAt(data, pos);
+            (uint256 xcmSize, uint256 xcmCount) = _xcmSizeAndCountAt(
+                data,
+                pos,
+                depth + 1
+            );
+            pos += xcmSize;
+            count += xcmCount;
         } else if (variant == InstructionVariant.ExecuteWithOrigin) {
             bool hasDescendantOrigin = Bool.decodeAt(data, pos);
             ++pos;
             if (hasDescendantOrigin) {
                 pos += JunctionsCodec.encodedSizeAt(data, pos);
             }
-            pos += _xcmEncodedSizeAt(data, pos);
+            (uint256 xcmSize, uint256 xcmCount) = _xcmSizeAndCountAt(
+                data,
+                pos,
+                depth + 1
+            );
+            pos += xcmSize;
+            count += xcmCount;
         } else if (variant == InstructionVariant.SetHints) {
             (uint256 hintsCount, uint256 hintsCountBytes) = Compact.decodeAt(
                 data,
@@ -308,7 +371,10 @@ library InstructionCodec {
             }
         }
 
-        return pos - offset;
+        if (count > MAX_INSTRUCTIONS_TO_DECODE) {
+            revert TooManyInstructions(count);
+        }
+        return (pos - offset, count);
     }
 
     /// @notice Decodes an `Instruction` from SCALE bytes starting at the beginning.
@@ -338,15 +404,34 @@ library InstructionCodec {
         pure
         returns (Instruction memory instruction, uint256 bytesRead)
     {
-        uint256 size = encodedSizeAt(data, offset);
+        (instruction, bytesRead, ) = decodeAndCountAt(data, offset);
+    }
+
+    /// @notice Like `decodeAt`, but also counts the instructions, for enforcing `MAX_INSTRUCTIONS_TO_DECODE`.
+    /// @param data The byte sequence containing the encoded instruction.
+    /// @param offset The starting index in `data` from which to decode.
+    /// @return instruction The decoded `Instruction` struct.
+    /// @return bytesRead The number of bytes read.
+    /// @return count This instruction plus all instructions nested inside it.
+    function decodeAndCountAt(
+        bytes memory data,
+        uint256 offset
+    )
+        internal
+        pure
+        returns (
+            Instruction memory instruction,
+            uint256 bytesRead,
+            uint256 count
+        )
+    {
+        (bytesRead, count) = sizeAndCountAt(data, offset);
         uint8 variantRaw = uint8(data[offset]);
-        uint256 payloadLength = size - 1;
-        bytes memory payload = BytesUtils.copy(data, offset + 1, payloadLength);
+        bytes memory payload = BytesUtils.copy(data, offset + 1, bytesRead - 1);
         instruction = Instruction({
             variant: InstructionVariant(variantRaw),
             payload: payload
         });
-        bytesRead = size;
     }
 
     /// @notice Extracts the decoded `WithdrawAssetParams` from a `WithdrawAsset` instruction. Reverts if the instruction is not of type `WithdrawAsset`.
@@ -1254,21 +1339,29 @@ library InstructionCodec {
         }
     }
 
-    /// @notice Returns the encoded size of an XCM byte sequence at offset.
-    /// @dev XCM encodes as `Vec<Instruction>`: compact count followed by encoded instructions.
-    /// @param data The byte sequence containing encoded XCM.
-    /// @param offset The starting index in `data` from which to calculate size.
-    /// @return The number of bytes occupied by the XCM sequence starting at `offset`.
-    function _xcmEncodedSizeAt(
+    /// @dev Size and instruction count of an XCM program nested at level `depth`.
+    ///      XCM encodes as `Vec<Instruction>`: a compact count followed by the encoded instructions.
+    function _xcmSizeAndCountAt(
         bytes memory data,
-        uint256 offset
-    ) private pure returns (uint256) {
-        (uint256 count, uint256 countBytes) = Compact.decodeAt(data, offset);
-        uint256 pos = offset + countBytes;
-        for (uint256 i = 0; i < count; ++i) {
-            pos += encodedSizeAt(data, pos);
+        uint256 offset,
+        uint256 depth
+    ) private pure returns (uint256 size, uint256 count) {
+        if (depth > MAX_XCM_DECODE_DEPTH) revert XcmNestingTooDeep();
+        (uint256 length, uint256 lengthBytes) = Compact.decodeAt(data, offset);
+        uint256 pos = offset + lengthBytes;
+        for (uint256 i = 0; i < length; ++i) {
+            (uint256 itemSize, uint256 itemCount) = _sizeAndCountAt(
+                data,
+                pos,
+                depth
+            );
+            pos += itemSize;
+            count += itemCount;
+            if (count > MAX_INSTRUCTIONS_TO_DECODE) {
+                revert TooManyInstructions(count);
+            }
         }
-        return pos - offset;
+        size = pos - offset;
     }
 
     function _assertVariant(
@@ -1284,7 +1377,8 @@ library InstructionCodec {
         bytes memory payload,
         uint256 offset
     ) private pure returns (bytes memory xcm, uint256 nextOffset) {
-        uint256 xcmLength = _xcmEncodedSizeAt(payload, offset);
+        // The program is nested inside an instruction, hence level 2.
+        (uint256 xcmLength, ) = _xcmSizeAndCountAt(payload, offset, 2);
         xcm = BytesUtils.copy(payload, offset, xcmLength);
         nextOffset = offset + xcmLength;
     }

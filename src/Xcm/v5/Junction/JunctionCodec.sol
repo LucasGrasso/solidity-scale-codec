@@ -5,6 +5,7 @@ import {BodyIdCodec} from "../BodyId/BodyIdCodec.sol";
 import {BodyPartCodec} from "../BodyPart/BodyPartCodec.sol";
 import {NetworkIdCodec} from "../NetworkId/NetworkIdCodec.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
+import {Bool} from "../../../Scale/Bool/Bool.sol";
 import {Address} from "../../../Scale/Address/Address.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {
@@ -137,7 +138,7 @@ library JunctionCodec {
         Junction memory junction
     ) internal pure returns (AccountId32Params memory params) {
         _assertVariant(junction, JunctionVariant.AccountId32);
-        params.hasNetwork = junction.payload[0] != 0;
+        params.hasNetwork = Bool.decodeAt(junction.payload, 0);
         uint256 offset = 1;
         uint256 bytesRead;
         if (params.hasNetwork) {
@@ -157,7 +158,7 @@ library JunctionCodec {
         Junction memory junction
     ) internal pure returns (AccountIndex64Params memory params) {
         _assertVariant(junction, JunctionVariant.AccountIndex64);
-        params.hasNetwork = junction.payload[0] != 0;
+        params.hasNetwork = Bool.decodeAt(junction.payload, 0);
         uint256 offset = 1;
         uint256 bytesRead;
         if (params.hasNetwork) {
@@ -178,7 +179,7 @@ library JunctionCodec {
         Junction memory junction
     ) internal pure returns (AccountKey20Params memory params) {
         _assertVariant(junction, JunctionVariant.AccountKey20);
-        params.hasNetwork = junction.payload[0] != 0;
+        params.hasNetwork = Bool.decodeAt(junction.payload, 0);
         uint256 offset = 1;
         uint256 bytesRead;
         if (params.hasNetwork) {
@@ -255,7 +256,7 @@ library JunctionCodec {
         uint256 offset
     ) private pure returns (uint256) {
         if (!(offset < data.length)) revert InvalidJunctionLength();
-        bool hasNetwork = data[offset] != 0;
+        bool hasNetwork = Bool.decodeAt(data, offset);
         uint256 size = 1; // for the hasNetwork byte
         if (hasNetwork) {
             size += NetworkIdCodec.encodedSizeAt(data, offset + size);

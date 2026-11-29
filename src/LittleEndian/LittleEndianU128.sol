@@ -4,6 +4,8 @@ pragma solidity ^0.8.28;
 /// @title LittleEndianU128
 /// @notice Gas-optimized library for converting U128 from big-endian to little-endian
 library LittleEndianU128 {
+    error OffsetOutOfBounds();
+
     /// @notice Converts a `uint128` to little-endian `bytes16`
     /// @param value The `uint128` value to convert.
     /// @return result The little-endian representation of the input `uint128` as a `bytes16`.
@@ -37,6 +39,7 @@ library LittleEndianU128 {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint128 value) {
+        if (data.length < offset + 16) revert OffsetOutOfBounds();
         assembly {
             let ptr := add(add(data, 32), offset)
             for {

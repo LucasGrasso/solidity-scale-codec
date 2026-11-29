@@ -5,6 +5,7 @@ import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Bytes} from "../../../Scale/Bytes/Bytes.sol";
 import {MAX_PALLET_NAME_LEN} from "../Constants.sol";
 import {PalletInfo} from "./PalletInfo.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 
 /// @title SCALE Codec for XCM v5 `PalletInfo`
 /// @notice SCALE-compliant encoder/decoder for the `PalletInfo` type.
@@ -46,8 +47,8 @@ library PalletInfoCodec {
         if (data.length < offset + 1) revert InvalidPalletInfoLength();
         uint256 pos = offset;
         pos += Compact.encodedSizeAt(data, pos); // index
-        pos += Bytes.encodedSizeAt(data, pos); // name
-        pos += Bytes.encodedSizeAt(data, pos); // moduleName
+        pos += _nameEncodedSizeAt(data, pos); // name
+        pos += _nameEncodedSizeAt(data, pos); // moduleName
         pos += Compact.encodedSizeAt(data, pos); // major
         pos += Compact.encodedSizeAt(data, pos); // minor
         pos += Compact.encodedSizeAt(data, pos); // patch
@@ -107,13 +108,22 @@ library PalletInfoCodec {
             revert PalletNameTooLong(moduleName.length);
 
         info = PalletInfo({
-            index: uint32(index),
+            index: UnsignedUtils.toU32(index),
             name: name,
             moduleName: moduleName,
-            major: uint32(major),
-            minor: uint32(minor),
-            patch: uint32(patch)
+            major: UnsignedUtils.toU32(major),
+            minor: UnsignedUtils.toU32(minor),
+            patch: UnsignedUtils.toU32(patch)
         });
         bytesRead = pos - offset;
+    }
+
+    function _nameEncodedSizeAt(
+        bytes memory data,
+        uint256 offset
+    ) private pure returns (uint256) {
+        (uint256 length, ) = Compact.decodeAt(data, offset);
+        if (length > MAX_PALLET_NAME_LEN) revert PalletNameTooLong(length);
+        return Bytes.encodedSizeAt(data, offset);
     }
 }

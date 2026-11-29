@@ -13,3 +13,7 @@ uint32 constant MAX_ASSET_TRANSFER_FILTERS = 6;
 uint32 constant MAX_PALLET_NAME_LEN = 48;
 // Maximum number of hints in a `SetHints` instruction, equal to the number of variants in the `Hint` enum.
 uint32 constant HINT_NUM_VARIANTS = uint32(type(HintVariant).max) + 1;
+// Maximum nesting level of XCM programs when decoding; the outermost program is level 1.
+uint32 constant MAX_XCM_DECODE_DEPTH = 8;
+// Maximum number of instructions in an XCM program when decoding, including all nested programs.
+uint32 constant MAX_INSTRUCTIONS_TO_DECODE = 100;

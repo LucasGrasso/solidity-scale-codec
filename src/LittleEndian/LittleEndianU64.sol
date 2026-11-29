@@ -4,6 +4,8 @@ pragma solidity ^0.8.28;
 /// @title LittleEndianU64
 /// @notice Gas-optimized library for converting U64 from big-endian to little-endian
 library LittleEndianU64 {
+    error OffsetOutOfBounds();
+
     /// @notice Converts a `uint64` to little-endian `bytes8`
     /// @param value The `uint64` value to convert.
     /// @return result The little-endian representation of the input `uint64` as a `bytes8`.
@@ -33,6 +35,7 @@ library LittleEndianU64 {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint64 value) {
+        if (data.length < offset + 8) revert OffsetOutOfBounds();
         assembly {
             let ptr := add(add(data, 32), offset)
             for {

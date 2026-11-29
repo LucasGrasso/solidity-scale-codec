@@ -7,7 +7,8 @@ import {PalletInfo} from "../PalletInfo/PalletInfo.sol";
 import {PalletInfoCodec} from "../PalletInfo/PalletInfoCodec.sol";
 import {MaybeErrorCodeCodec} from "../../v3/MaybeErrorCode/MaybeErrorCodeCodec.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {LittleEndianU32} from "../../../LittleEndian/LittleEndianU32.sol";
+import {U32} from "../../../Scale/Unsigned/U32.sol";
+import {Bool} from "../../../Scale/Bool/Bool.sol";
 import {
     Response,
     ResponseVariant,
@@ -15,8 +16,10 @@ import {
     VersionParams,
     DispatchResultParams,
     ExecutionResultParams,
-    PalletsInfoParams
+    PalletsInfoParams,
+    TooManyPallets
 } from "./Response.sol";
+import {MAX_PALLETS_INFO} from "../Constants.sol";
 
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 
@@ -53,14 +56,15 @@ library ResponseCodec {
             return 1 + AssetsCodec.encodedSizeAt(data, pos);
         } else if (variant == uint8(ResponseVariant.ExecutionResult)) {
             if (data.length < pos + 1) revert InvalidResponseLength();
-            uint8 isSome = uint8(data[pos]);
-            if (isSome == 0) return 2; // 1 type + 1 None byte
+            bool isSome = Bool.decodeAt(data, pos);
+            if (!isSome) return 2; // 1 type + 1 None byte
             return 2 + 4 + XcmErrorCodec.encodedSizeAt(data, pos + 1 + 4);
         } else if (variant == uint8(ResponseVariant.Version)) {
             if (data.length < pos + 4) revert InvalidResponseLength();
             return 1 + 4; // 1 type + 4 bytes for version
         } else if (variant == uint8(ResponseVariant.PalletsInfo)) {
             (uint256 count, uint256 prefixSize) = Compact.decodeAt(data, pos);
+            if (count > MAX_PALLETS_INFO) revert TooManyPallets(count);
             uint256 size = prefixSize;
             uint256 innerPos = pos + prefixSize;
             for (uint256 i = 0; i < count; ++i) {
@@ -123,9 +127,9 @@ library ResponseCodec {
         Response memory r
     ) internal pure returns (ExecutionResultParams memory params) {
         _assertVariant(r, ResponseVariant.ExecutionResult);
-        params.hasError = r.payload[0] != 0;
+        params.hasError = Bool.decodeAt(r.payload, 0);
         if (params.hasError) {
-            params.index = LittleEndianU32.fromLittleEndian(r.payload, 1);
+            params.index = U32.decodeAt(r.payload, 1);
             (params.err, ) = XcmErrorCodec.decodeAt(r.payload, 1 + 4);
         }
     }
@@ -137,7 +141,7 @@ library ResponseCodec {
         Response memory r
     ) internal pure returns (VersionParams memory params) {
         _assertVariant(r, ResponseVariant.Version);
-        params.version = LittleEndianU32.fromLittleEndian(r.payload, 0);
+        params.version = U32.decode(r.payload);
     }
 
     /// @notice Decodes the pallets info from a `PalletsInfo` response.
@@ -148,6 +152,7 @@ library ResponseCodec {
     ) internal pure returns (PalletsInfoParams memory params) {
         _assertVariant(r, ResponseVariant.PalletsInfo);
         (uint256 count, uint256 prefixSize) = Compact.decodeAt(r.payload, 0);
+        if (count > MAX_PALLETS_INFO) revert TooManyPallets(count);
         params.pallets = new PalletInfo[](count);
         uint256 pos = prefixSize;
         for (uint256 i = 0; i < count; ++i) {
