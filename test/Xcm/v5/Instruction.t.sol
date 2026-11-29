@@ -140,6 +140,8 @@ import {
     MaybeErrorCodeVariant
 } from "../../../src/Xcm/v3/MaybeErrorCode/MaybeErrorCode.sol";
 import {OriginKind} from "../../../src/Xcm/v5/OriginKind/OriginKind.sol";
+import {Xcm, fromInstructions} from "../../../src/Xcm/v5/Xcm/Xcm.sol";
+import {XcmCodec} from "../../../src/Xcm/v5/Xcm/XcmCodec.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract InstructionWrapper {
@@ -148,6 +150,12 @@ contract InstructionWrapper {
     ) external pure returns (Instruction memory) {
         (Instruction memory result, ) = Codec.decode(data);
         return result;
+    }
+
+    function buildInitiateTransfer(
+        InitiateTransferParams memory params
+    ) external pure returns (Instruction memory) {
+        return initiateTransfer(params);
     }
 }
 
@@ -556,6 +564,32 @@ contract InstructionTest is Test {
         );
     }
 
+    // The index is a fixed-width u32, not a compact integer.
+    function testExpectErrorSome() public view {
+        Instruction memory instr = expectError(
+            ExpectErrorParams({
+                hasError: true,
+                index: 0x01020304,
+                err: XcmError({
+                    variant: XcmErrorVariant.Overflow,
+                    payload: hex""
+                })
+            })
+        );
+        _assertRoundTrip(instr, hex"1f010403020100");
+
+        ExpectErrorParams memory params = Codec.asExpectError(instr);
+        assertTrue(params.hasError);
+        assertEq(params.index, 0x01020304);
+        assertEq(uint8(params.err.variant), uint8(XcmErrorVariant.Overflow));
+    }
+
+    function testMalformed_ExpectErrorTruncatedIndex() public {
+        // 1f = variant, 01 = Some, then only 3 of the 4 index bytes
+        vm.expectRevert();
+        wrapper.decode(hex"1f01040302");
+    }
+
     // 32: ExpectTransactStatus
     // Encoder: 2000
     function testExpectTransactStatus() public view {
@@ -798,6 +832,59 @@ contract InstructionTest is Test {
             }),
             hex"31000000000000"
         );
+    }
+
+    // The remote XCM is prefixed by its instruction count (2), not its byte length (34).
+    function testInitiateTransferWithRemoteXcm() public view {
+        Instruction[] memory remote = new Instruction[](2);
+        remote[0] = Instruction({
+            variant: InstructionVariant.ClearOrigin,
+            payload: hex""
+        });
+        remote[1] = setTopic(
+            SetTopicParams({
+                topic: 0x1111111111111111111111111111111111111111111111111111111111111111
+            })
+        );
+        bytes memory remoteXcm = XcmCodec.encode(fromInstructions(remote));
+
+        InitiateTransferParams memory params;
+        params.remoteXcm = remoteXcm;
+        Instruction memory instr = initiateTransfer(params);
+
+        bytes
+            memory expected = hex"310000000000080a2c1111111111111111111111111111111111111111111111111111111111111111";
+        _assertRoundTrip(instr, expected);
+        assertEq(Codec.asInitiateTransfer(instr).remoteXcm, remoteXcm);
+
+        // The instruction boundary must also hold when more data follows.
+        (Xcm memory xcm, uint256 bytesRead) = XcmCodec.decode(
+            abi.encodePacked(hex"08", expected, hex"0a")
+        );
+        assertEq(bytesRead, expected.length + 2);
+        assertEq(xcm.instructions[0].payload, instr.payload);
+        assertEq(
+            uint8(xcm.instructions[1].variant),
+            uint8(InstructionVariant.ClearOrigin)
+        );
+    }
+
+    function testInitiateTransferEmptyRemoteXcm() public view {
+        InitiateTransferParams memory params;
+        params.remoteXcm = hex"00";
+        _assertRoundTrip(initiateTransfer(params), hex"31000000000000");
+    }
+
+    function testMalformed_InitiateTransferMissingRemoteXcm() public {
+        InitiateTransferParams memory params;
+        vm.expectRevert();
+        wrapper.buildInitiateTransfer(params);
+    }
+
+    function testMalformed_InitiateTransferTruncatedRemoteXcm() public {
+        // Remote XCM claims 2 instructions but contains only 1
+        vm.expectRevert();
+        wrapper.decode(hex"310000000000080a");
     }
 
     // 50: ExecuteWithOrigin

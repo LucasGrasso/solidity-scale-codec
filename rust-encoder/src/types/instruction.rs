@@ -1,7 +1,8 @@
 use staging_xcm::v5::{
     Asset, AssetFilter, AssetId, Assets, Fungibility, Instruction, Junction, Junctions, Location,
-    MaybeErrorCode, NetworkId, OriginKind, QueryResponseInfo, Response, Weight, WeightLimit,
+    MaybeErrorCode, NetworkId, OriginKind, QueryResponseInfo, Response, Weight, WeightLimit, Xcm,
 };
+use staging_xcm::v5::Error as XcmError;
 
 use super::common::{encode_example, Example};
 
@@ -228,6 +229,10 @@ pub fn samples() -> Vec<Example> {
             "instruction_expect_error",
             Instruction::<()>::ExpectError(None),
         ),
+        encode_example(
+            "instruction_expect_error_some",
+            Instruction::<()>::ExpectError(Some((0x01020304, XcmError::Overflow))),
+        ),
         // 32: ExpectTransactStatus
         encode_example(
             "instruction_expect_transact_status",
@@ -374,6 +379,19 @@ pub fn samples() -> Vec<Example> {
                 preserve_origin: false,
                 assets: Default::default(),
                 remote_xcm: Default::default(),
+            },
+        ),
+        encode_example(
+            "instruction_initiate_transfer_remote_xcm",
+            Instruction::<()>::InitiateTransfer {
+                destination: empty_location.clone(),
+                remote_fees: None,
+                preserve_origin: false,
+                assets: Default::default(),
+                remote_xcm: Xcm(vec![
+                    Instruction::ClearOrigin,
+                    Instruction::SetTopic([0x11; 32]),
+                ]),
             },
         ),
         // 50: ExecuteWithOrigin
