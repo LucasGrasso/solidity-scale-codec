@@ -11,6 +11,16 @@ import {U32Arr} from "../../src/Scale/Array/U32Arr.sol";
 import {U256Arr} from "../../src/Scale/Array/U256Arr.sol";
 import {BoolArr} from "../../src/Scale/Array/BoolArr.sol";
 import {Bytes} from "../../src/Scale/Bytes/Bytes.sol";
+import {LittleEndianU16} from "../../src/LittleEndian/LittleEndianU16.sol";
+import {LittleEndianU32} from "../../src/LittleEndian/LittleEndianU32.sol";
+import {LittleEndianU64} from "../../src/LittleEndian/LittleEndianU64.sol";
+import {LittleEndianU128} from "../../src/LittleEndian/LittleEndianU128.sol";
+import {LittleEndianU256} from "../../src/LittleEndian/LittleEndianU256.sol";
+import {U16Arr} from "../../src/Scale/Array/U16Arr.sol";
+import {U64Arr} from "../../src/Scale/Array/U64Arr.sol";
+import {U128Arr} from "../../src/Scale/Array/U128Arr.sol";
+import {I32Arr} from "../../src/Scale/Array/I32Arr.sol";
+import {InstructionCodec} from "../../src/Xcm/v5/Instruction/InstructionCodec.sol";
 import {Address} from "../../src/Scale/Address/Address.sol";
 import {Compact} from "../../src/Scale/Compact/Compact.sol";
 import {BytesUtils} from "../../src/Utils/BytesUtils.sol";
@@ -267,5 +277,254 @@ contract GasBenchmark is Test {
 
     function testGas_PalletsInfo64() public view {
         _palletsInfo(64);
+    }
+
+    // ===== Integer reads =====
+
+    function testGas_ReadU16() public view {
+        bytes memory data = _bytes(64);
+        uint256 start = gasleft();
+        LittleEndianU16.fromLittleEndian(data, 3);
+        _log("LittleEndianU16.read", start);
+    }
+
+    function testGas_ReadU32() public view {
+        bytes memory data = _bytes(64);
+        uint256 start = gasleft();
+        LittleEndianU32.fromLittleEndian(data, 3);
+        _log("LittleEndianU32.read", start);
+    }
+
+    function testGas_ReadU64() public view {
+        bytes memory data = _bytes(64);
+        uint256 start = gasleft();
+        LittleEndianU64.fromLittleEndian(data, 3);
+        _log("LittleEndianU64.read", start);
+    }
+
+    function testGas_ReadU128() public view {
+        bytes memory data = _bytes(64);
+        uint256 start = gasleft();
+        LittleEndianU128.fromLittleEndian(data, 3);
+        _log("LittleEndianU128.read", start);
+    }
+
+    function testGas_ReadU256() public view {
+        bytes memory data = _bytes(64);
+        uint256 start = gasleft();
+        LittleEndianU256.fromLittleEndian(data, 3);
+        _log("LittleEndianU256.read", start);
+    }
+
+    function testGas_U8ArrDecode0() public view {
+        bytes memory data = U8Arr.encode(new uint8[](0));
+        uint256 start = gasleft();
+        U8Arr.decode(data);
+        _log("U8Arr.decode/0", start);
+    }
+
+    function testGas_U8ArrDecode1() public view {
+        bytes memory data = U8Arr.encode(new uint8[](1));
+        uint256 start = gasleft();
+        U8Arr.decode(data);
+        _log("U8Arr.decode/1", start);
+    }
+
+    function testGas_U8ArrDecode500() public view {
+        bytes memory data = U8Arr.encode(new uint8[](500));
+        uint256 start = gasleft();
+        U8Arr.decode(data);
+        _log("U8Arr.decode/500", start);
+    }
+
+    function testGas_U16ArrDecode0() public view {
+        bytes memory data = U16Arr.encode(new uint16[](0));
+        uint256 start = gasleft();
+        U16Arr.decode(data);
+        _log("U16Arr.decode/0", start);
+    }
+
+    function testGas_U16ArrDecode1() public view {
+        bytes memory data = U16Arr.encode(new uint16[](1));
+        uint256 start = gasleft();
+        U16Arr.decode(data);
+        _log("U16Arr.decode/1", start);
+    }
+
+    function testGas_U16ArrDecode500() public view {
+        bytes memory data = U16Arr.encode(new uint16[](500));
+        uint256 start = gasleft();
+        U16Arr.decode(data);
+        _log("U16Arr.decode/500", start);
+    }
+
+    function testGas_U32ArrDecode0() public view {
+        bytes memory data = U32Arr.encode(new uint32[](0));
+        uint256 start = gasleft();
+        U32Arr.decode(data);
+        _log("U32Arr.decode/0", start);
+    }
+
+    function testGas_U32ArrDecode1() public view {
+        bytes memory data = U32Arr.encode(new uint32[](1));
+        uint256 start = gasleft();
+        U32Arr.decode(data);
+        _log("U32Arr.decode/1", start);
+    }
+
+    function testGas_U64ArrDecode0() public view {
+        bytes memory data = U64Arr.encode(new uint64[](0));
+        uint256 start = gasleft();
+        U64Arr.decode(data);
+        _log("U64Arr.decode/0", start);
+    }
+
+    function testGas_U64ArrDecode1() public view {
+        bytes memory data = U64Arr.encode(new uint64[](1));
+        uint256 start = gasleft();
+        U64Arr.decode(data);
+        _log("U64Arr.decode/1", start);
+    }
+
+    function testGas_U64ArrDecode500() public view {
+        bytes memory data = U64Arr.encode(new uint64[](500));
+        uint256 start = gasleft();
+        U64Arr.decode(data);
+        _log("U64Arr.decode/500", start);
+    }
+
+    function testGas_U128ArrDecode0() public view {
+        bytes memory data = U128Arr.encode(new uint128[](0));
+        uint256 start = gasleft();
+        U128Arr.decode(data);
+        _log("U128Arr.decode/0", start);
+    }
+
+    function testGas_U128ArrDecode1() public view {
+        bytes memory data = U128Arr.encode(new uint128[](1));
+        uint256 start = gasleft();
+        U128Arr.decode(data);
+        _log("U128Arr.decode/1", start);
+    }
+
+    function testGas_U128ArrDecode500() public view {
+        bytes memory data = U128Arr.encode(new uint128[](500));
+        uint256 start = gasleft();
+        U128Arr.decode(data);
+        _log("U128Arr.decode/500", start);
+    }
+
+    function testGas_U256ArrDecode0() public view {
+        bytes memory data = U256Arr.encode(new uint256[](0));
+        uint256 start = gasleft();
+        U256Arr.decode(data);
+        _log("U256Arr.decode/0", start);
+    }
+
+    function testGas_U256ArrDecode1() public view {
+        bytes memory data = U256Arr.encode(new uint256[](1));
+        uint256 start = gasleft();
+        U256Arr.decode(data);
+        _log("U256Arr.decode/1", start);
+    }
+
+    function testGas_U256ArrDecode500() public view {
+        bytes memory data = U256Arr.encode(new uint256[](500));
+        uint256 start = gasleft();
+        U256Arr.decode(data);
+        _log("U256Arr.decode/500", start);
+    }
+
+    function testGas_I32ArrDecode0() public view {
+        bytes memory data = I32Arr.encode(new int32[](0));
+        uint256 start = gasleft();
+        I32Arr.decode(data);
+        _log("I32Arr.decode/0", start);
+    }
+
+    function testGas_I32ArrDecode1() public view {
+        bytes memory data = I32Arr.encode(new int32[](1));
+        uint256 start = gasleft();
+        I32Arr.decode(data);
+        _log("I32Arr.decode/1", start);
+    }
+
+    function testGas_I32ArrDecode500() public view {
+        bytes memory data = I32Arr.encode(new int32[](500));
+        uint256 start = gasleft();
+        I32Arr.decode(data);
+        _log("I32Arr.decode/500", start);
+    }
+
+    function testGas_BoolArrDecode0() public view {
+        bytes memory data = BoolArr.encode(new bool[](0));
+        uint256 start = gasleft();
+        BoolArr.decode(data);
+        _log("BoolArr.decode/0", start);
+    }
+
+    function testGas_BoolArrDecode1() public view {
+        bytes memory data = BoolArr.encode(new bool[](1));
+        uint256 start = gasleft();
+        BoolArr.decode(data);
+        _log("BoolArr.decode/1", start);
+    }
+
+    function testGas_BoolArrDecode500() public view {
+        bytes memory data = BoolArr.encode(new bool[](500));
+        uint256 start = gasleft();
+        BoolArr.decode(data);
+        _log("BoolArr.decode/500", start);
+    }
+
+    function testGas_compactTwoByte() public view {
+        bytes memory data = Compact.encode(1000);
+        uint256 start = gasleft();
+        Compact.decode(data);
+        _log("Compact.decode/compactTwoByte", start);
+    }
+
+    function testGas_compactFourByte() public view {
+        bytes memory data = Compact.encode(100000);
+        uint256 start = gasleft();
+        Compact.decode(data);
+        _log("Compact.decode/compactFourByte", start);
+    }
+
+    function testGas_Instruction_firstBranch_WithdrawAsset() public view {
+        bytes memory data = hex"0000";
+        uint256 start = gasleft();
+        InstructionCodec.encodedSizeAt(data, 0);
+        _log("Instruction.size/firstBranch_WithdrawAsset", start);
+    }
+
+    function testGas_Instruction_lastBranch_SetHints() public view {
+        bytes memory data = hex"3300";
+        uint256 start = gasleft();
+        InstructionCodec.encodedSizeAt(data, 0);
+        _log("Instruction.size/lastBranch_SetHints", start);
+    }
+
+    function testGas_Instruction_earlyBranch_ClearOrigin() public view {
+        bytes memory data = hex"0a";
+        uint256 start = gasleft();
+        InstructionCodec.encodedSizeAt(data, 0);
+        _log("Instruction.size/earlyBranch_ClearOrigin", start);
+    }
+
+    // `HrmpChannelAccepted` and `Trap` each hold one compact integer, so the difference between
+    // them is mostly the cost of the branch's position in the sizing chain.
+    function testGas_Instruction_samework_early() public view {
+        bytes memory data = hex"0800";
+        uint256 start = gasleft();
+        InstructionCodec.encodedSizeAt(data, 0);
+        _log("Instruction.size/oneCompact_HrmpChannelAccepted", start);
+    }
+
+    function testGas_Instruction_samework_late() public view {
+        bytes memory data = hex"1900";
+        uint256 start = gasleft();
+        InstructionCodec.encodedSizeAt(data, 0);
+        _log("Instruction.size/oneCompact_Trap", start);
     }
 }

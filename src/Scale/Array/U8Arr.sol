@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U8} from "../Unsigned/U8.sol";
+import {LittleEndianU8} from "../../LittleEndian/LittleEndianU8.sol";
 
 /// @title Scale Codec for the `uint8[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint8[]` type.
@@ -74,8 +75,9 @@ library U8Arr {
         if (pos + (length * 1) > data.length) revert InvalidU8ArrLength();
 
         arr = new uint8[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U8.decodeAt(data, pos);
+            arr[i] = LittleEndianU8.fromLittleEndian(data, pos);
             ++pos;
         }
 

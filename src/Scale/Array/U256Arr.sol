@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U256} from "../Unsigned/U256.sol";
+import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
 
 /// @title Scale Codec for the `uint256[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint256[]` type.
@@ -74,8 +75,9 @@ library U256Arr {
         if (pos + (length * 32) > data.length) revert InvalidU256ArrLength();
 
         arr = new uint256[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U256.decodeAt(data, pos);
+            arr[i] = LittleEndianU256.fromLittleEndian(data, pos);
             pos += 32;
         }
 

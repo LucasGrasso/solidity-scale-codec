@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U32} from "../Unsigned/U32.sol";
+import {LittleEndianU32} from "../../LittleEndian/LittleEndianU32.sol";
 
 /// @title Scale Codec for the `uint32[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint32[]` type.
@@ -74,8 +75,9 @@ library U32Arr {
         if (pos + (length * 4) > data.length) revert InvalidU32ArrLength();
 
         arr = new uint32[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U32.decodeAt(data, pos);
+            arr[i] = LittleEndianU32.fromLittleEndian(data, pos);
             pos += 4;
         }
 

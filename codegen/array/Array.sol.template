@@ -3,7 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import { {{Type}} } from "../{{metaType}}/{{Type}}.sol";
-
+{{extraImport}}
 /// @title Scale Codec for the `{{type}}[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `{{type}}[]` type.
 /// @dev SCALE reference: https://docs.polkadot.com/polkadot-protocol/basics/data-encoding
@@ -70,8 +70,9 @@ library {{Type}}Arr {
 		if (pos + (length * {{size}}) > data.length) revert Invalid{{Type}}ArrLength();
 		
 		arr = new {{type}}[](length);
+		// The bounds of the whole array are checked above.
 		for (uint256 i = 0; i < length; ++i) {
-			arr[i] = {{Type}}.decodeAt(data, pos);
+			arr[i] = {{decode}};
 			pos += {{size}};
 		}
 		

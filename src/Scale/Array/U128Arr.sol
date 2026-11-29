@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U128} from "../Unsigned/U128.sol";
+import {LittleEndianU128} from "../../LittleEndian/LittleEndianU128.sol";
 
 /// @title Scale Codec for the `uint128[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint128[]` type.
@@ -74,8 +75,9 @@ library U128Arr {
         if (pos + (length * 16) > data.length) revert InvalidU128ArrLength();
 
         arr = new uint128[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U128.decodeAt(data, pos);
+            arr[i] = LittleEndianU128.fromLittleEndian(data, pos);
             pos += 16;
         }
 

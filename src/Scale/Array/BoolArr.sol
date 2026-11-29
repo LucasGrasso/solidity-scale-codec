@@ -74,6 +74,7 @@ library BoolArr {
         if (pos + (length * 1) > data.length) revert InvalidBoolArrLength();
 
         arr = new bool[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
             arr[i] = Bool.decodeAt(data, pos);
             ++pos;

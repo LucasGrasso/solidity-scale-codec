@@ -6,6 +6,11 @@ pragma solidity ^0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {Compact} from "../src/Scale/Compact/Compact.sol";
+import {LittleEndianU16} from "../src/LittleEndian/LittleEndianU16.sol";
+import {LittleEndianU32} from "../src/LittleEndian/LittleEndianU32.sol";
+import {LittleEndianU64} from "../src/LittleEndian/LittleEndianU64.sol";
+import {LittleEndianU128} from "../src/LittleEndian/LittleEndianU128.sol";
+import {LittleEndianU256} from "../src/LittleEndian/LittleEndianU256.sol";
 import {Bytes} from "../src/Scale/Bytes/Bytes.sol";
 import {Address} from "../src/Scale/Address/Address.sol";
 import {BytesUtils} from "../src/Utils/BytesUtils.sol";
@@ -368,5 +373,251 @@ contract PerformanceEquivalenceTest is Test {
         assertEq(baseBefore, hex"080a17");
         assertEq(XcmCodec.encode(first), hex"0c0a1714");
         assertEq(XcmCodec.encode(second), hex"0c0a172d");
+    }
+
+    // ===== Integer reads =====
+
+    // The original byte-at-a-time reader.
+    function _readByBytes(
+        bytes memory data,
+        uint256 offset,
+        uint256 width
+    ) private pure returns (uint256 value) {
+        for (uint256 i = 0; i < width; ++i) {
+            value |= uint256(uint8(data[offset + i])) << (8 * i);
+        }
+    }
+
+    // `head` and `tail` surround the value with arbitrary bytes, at an arbitrary offset.
+    function testFuzz_ReadU16MatchesReference(
+        bytes memory head,
+        bytes32 value,
+        bytes memory tail
+    ) public pure {
+        bytes memory data = bytes.concat(head, bytes2(value), tail);
+        assertEq(
+            uint256(LittleEndianU16.fromLittleEndian(data, head.length)),
+            _readByBytes(data, head.length, 2)
+        );
+    }
+
+    // `head` and `tail` surround the value with arbitrary bytes, at an arbitrary offset.
+    function testFuzz_ReadU32MatchesReference(
+        bytes memory head,
+        bytes32 value,
+        bytes memory tail
+    ) public pure {
+        bytes memory data = bytes.concat(head, bytes4(value), tail);
+        assertEq(
+            uint256(LittleEndianU32.fromLittleEndian(data, head.length)),
+            _readByBytes(data, head.length, 4)
+        );
+    }
+
+    // `head` and `tail` surround the value with arbitrary bytes, at an arbitrary offset.
+    function testFuzz_ReadU64MatchesReference(
+        bytes memory head,
+        bytes32 value,
+        bytes memory tail
+    ) public pure {
+        bytes memory data = bytes.concat(head, bytes8(value), tail);
+        assertEq(
+            uint256(LittleEndianU64.fromLittleEndian(data, head.length)),
+            _readByBytes(data, head.length, 8)
+        );
+    }
+
+    // `head` and `tail` surround the value with arbitrary bytes, at an arbitrary offset.
+    function testFuzz_ReadU128MatchesReference(
+        bytes memory head,
+        bytes32 value,
+        bytes memory tail
+    ) public pure {
+        bytes memory data = bytes.concat(head, bytes16(value), tail);
+        assertEq(
+            uint256(LittleEndianU128.fromLittleEndian(data, head.length)),
+            _readByBytes(data, head.length, 16)
+        );
+    }
+
+    // `head` and `tail` surround the value with arbitrary bytes, at an arbitrary offset.
+    function testFuzz_ReadU256MatchesReference(
+        bytes memory head,
+        bytes32 value,
+        bytes memory tail
+    ) public pure {
+        bytes memory data = bytes.concat(head, bytes32(value), tail);
+        assertEq(
+            uint256(LittleEndianU256.fromLittleEndian(data, head.length)),
+            _readByBytes(data, head.length, 32)
+        );
+    }
+
+    function testFuzz_U8ArrDecodeAtOffset(
+        uint8[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = U8Arr.encode(items);
+        (uint8[] memory decoded, uint256 bytesRead) = U8Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_U16ArrDecodeAtOffset(
+        uint16[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = U16Arr.encode(items);
+        (uint16[] memory decoded, uint256 bytesRead) = U16Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_U32ArrDecodeAtOffset(
+        uint32[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = U32Arr.encode(items);
+        (uint32[] memory decoded, uint256 bytesRead) = U32Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_U64ArrDecodeAtOffset(
+        uint64[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = U64Arr.encode(items);
+        (uint64[] memory decoded, uint256 bytesRead) = U64Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_U128ArrDecodeAtOffset(
+        uint128[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = U128Arr.encode(items);
+        (uint128[] memory decoded, uint256 bytesRead) = U128Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_U256ArrDecodeAtOffset(
+        uint256[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = U256Arr.encode(items);
+        (uint256[] memory decoded, uint256 bytesRead) = U256Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_I8ArrDecodeAtOffset(
+        int8[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = I8Arr.encode(items);
+        (int8[] memory decoded, uint256 bytesRead) = I8Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_I16ArrDecodeAtOffset(
+        int16[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = I16Arr.encode(items);
+        (int16[] memory decoded, uint256 bytesRead) = I16Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_I32ArrDecodeAtOffset(
+        int32[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = I32Arr.encode(items);
+        (int32[] memory decoded, uint256 bytesRead) = I32Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_I64ArrDecodeAtOffset(
+        int64[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = I64Arr.encode(items);
+        (int64[] memory decoded, uint256 bytesRead) = I64Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_I128ArrDecodeAtOffset(
+        int128[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = I128Arr.encode(items);
+        (int128[] memory decoded, uint256 bytesRead) = I128Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
+    }
+
+    function testFuzz_I256ArrDecodeAtOffset(
+        int256[] memory items,
+        bytes memory head,
+        bytes memory tail
+    ) public pure {
+        bytes memory encoded = I256Arr.encode(items);
+        (int256[] memory decoded, uint256 bytesRead) = I256Arr.decodeAt(
+            bytes.concat(head, encoded, tail),
+            head.length
+        );
+        assertEq(bytesRead, encoded.length);
+        assertEq(abi.encode(decoded), abi.encode(items));
     }
 }

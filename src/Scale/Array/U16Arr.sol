@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U16} from "../Unsigned/U16.sol";
+import {LittleEndianU16} from "../../LittleEndian/LittleEndianU16.sol";
 
 /// @title Scale Codec for the `uint16[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint16[]` type.
@@ -74,8 +75,9 @@ library U16Arr {
         if (pos + (length * 2) > data.length) revert InvalidU16ArrLength();
 
         arr = new uint16[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U16.decodeAt(data, pos);
+            arr[i] = LittleEndianU16.fromLittleEndian(data, pos);
             pos += 2;
         }
 

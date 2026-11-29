@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U64} from "../Unsigned/U64.sol";
+import {LittleEndianU64} from "../../LittleEndian/LittleEndianU64.sol";
 
 /// @title Scale Codec for the `uint64[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint64[]` type.
@@ -74,8 +75,9 @@ library U64Arr {
         if (pos + (length * 8) > data.length) revert InvalidU64ArrLength();
 
         arr = new uint64[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U64.decodeAt(data, pos);
+            arr[i] = LittleEndianU64.fromLittleEndian(data, pos);
             pos += 8;
         }
 
