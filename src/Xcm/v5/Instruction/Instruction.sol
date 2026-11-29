@@ -41,6 +41,7 @@ import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Bool} from "../../../Scale/Bool/Bool.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
 import {Bytes} from "../../../Scale/Bytes/Bytes.sol";
+import {U32} from "../../../Scale/Unsigned/U32.sol";
 
 /// @notice An error indicating that an instruction was invalid in some way, such as having malformed parameters or parameters that violate expected bounds.
 error InvalidInstruction();
@@ -969,7 +970,7 @@ function expectError(
     if (params.hasError) {
         payload = abi.encodePacked(
             payload,
-            Compact.encode(params.index),
+            U32.encode(params.index),
             XcmErrorCodec.encode(params.err)
         );
     }
@@ -1217,6 +1218,10 @@ function initiateTransfer(
     if (params.assets.length > MAX_ASSET_TRANSFER_FILTERS) {
         revert InvalidInstruction();
     }
+    // Even an empty `Xcm` encodes to one byte (`0x00`).
+    if (params.remoteXcm.length == 0) {
+        revert InvalidInstruction();
+    }
     bytes memory payload = abi.encodePacked(
         LocationCodec.encode(params.destination),
         Bool.encode(params.hasRemoteFees)
@@ -1238,11 +1243,8 @@ function initiateTransfer(
             AssetTransferFilterCodec.encode(params.assets[i])
         );
     }
-    payload = abi.encodePacked(
-        payload,
-        Compact.encode(params.remoteXcm.length),
-        params.remoteXcm
-    );
+    // `remoteXcm` is already a SCALE-encoded `Xcm`, which carries its own instruction count.
+    payload = abi.encodePacked(payload, params.remoteXcm);
     return
         Instruction({
             variant: InstructionVariant.InitiateTransfer,

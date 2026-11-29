@@ -76,6 +76,7 @@ import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Bool} from "../../../Scale/Bool/Bool.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
 import {Bytes} from "../../../Scale/Bytes/Bytes.sol";
+import {U32} from "../../../Scale/Unsigned/U32.sol";
 
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
@@ -222,7 +223,7 @@ library InstructionCodec {
             bool hasError = Bool.decodeAt(data, pos);
             ++pos;
             if (hasError) {
-                pos += Compact.encodedSizeAt(data, pos);
+                pos += U32.encodedSizeAt(data, pos);
                 pos += XcmErrorCodec.encodedSizeAt(data, pos);
             }
         } else if (variant == InstructionVariant.ExpectTransactStatus) {
@@ -285,12 +286,7 @@ library InstructionCodec {
             for (uint256 i = 0; i < assetsCount; ++i) {
                 pos += AssetTransferFilterCodec.encodedSizeAt(data, pos);
             }
-            (uint256 remoteXcmLen, uint256 remoteXcmLenBytes) = Compact
-                .decodeAt(data, pos);
-            pos += remoteXcmLenBytes;
-            if (data.length < pos + remoteXcmLen)
-                revert InvalidInstructionPayload();
-            pos += remoteXcmLen;
+            pos += _xcmEncodedSizeAt(data, pos);
         } else if (variant == InstructionVariant.ExecuteWithOrigin) {
             bool hasDescendantOrigin = Bool.decodeAt(data, pos);
             ++pos;
@@ -873,15 +869,13 @@ library InstructionCodec {
         bytes memory payload = instruction.payload;
         uint256 pos;
         uint256 bytesRead;
-        uint256 value;
 
         params.hasError = Bool.decodeAt(payload, pos);
         ++pos;
 
         if (params.hasError) {
-            (value, bytesRead) = Compact.decodeAt(payload, pos);
-            params.index = UnsignedUtils.toU32(value);
-            pos += bytesRead;
+            params.index = U32.decodeAt(payload, pos);
+            pos += 4;
 
             (params.err, bytesRead) = XcmErrorCodec.decodeAt(payload, pos);
             pos += bytesRead;
@@ -1207,8 +1201,7 @@ library InstructionCodec {
             pos += bytesRead;
         }
 
-        (params.remoteXcm, bytesRead) = Bytes.decodeAt(payload, pos);
-        pos += bytesRead;
+        (params.remoteXcm, pos) = _decodeXcmAt(payload, pos);
     }
 
     /// @notice Extracts the decoded `ExecuteWithOriginParams` from a `ExecuteWithOrigin` instruction. Reverts if the instruction is not of type `ExecuteWithOrigin`.
