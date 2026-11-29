@@ -5,6 +5,7 @@ import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Instruction} from "../Instruction/Instruction.sol";
 import {InstructionCodec} from "../Instruction/InstructionCodec.sol";
 import {Xcm} from "./Xcm.sol";
+import {MAX_INSTRUCTIONS_TO_DECODE} from "../Constants.sol";
 
 /// @title SCALE Codec for XCM v5 `Xcm`
 /// @notice SCALE-compliant encoder/decoder for the `Xcm` type.
@@ -12,6 +13,7 @@ import {Xcm} from "./Xcm.sol";
 /// @dev XCM v5 reference: https://paritytech.github.io/polkadot-sdk/master/staging_xcm/v5
 library XcmCodec {
     error InvalidXcmLength();
+    error TooManyInstructions(uint256 count);
 
     /// @notice Encodes an `Xcm` into SCALE bytes.
     /// @param xcm The `Xcm` value to encode.
@@ -39,9 +41,16 @@ library XcmCodec {
 
         (uint256 count, uint256 prefixSize) = Compact.decodeAt(data, offset);
         uint256 pos = offset + prefixSize;
+        uint256 total;
 
         for (uint256 i = 0; i < count; ++i) {
-            pos += InstructionCodec.encodedSizeAt(data, pos);
+            (uint256 size, uint256 nested) = InstructionCodec.sizeAndCountAt(
+                data,
+                pos
+            );
+            pos += size;
+            total += nested;
+            _assertInstructionLimit(total);
         }
 
         return pos - offset;
@@ -69,16 +78,30 @@ library XcmCodec {
         if (!(offset < data.length)) revert InvalidXcmLength();
 
         (uint256 count, uint256 prefixSize) = Compact.decodeAt(data, offset);
+        _assertInstructionLimit(count);
         Instruction[] memory instructions = new Instruction[](count);
         uint256 pos = offset + prefixSize;
+        uint256 total;
 
         for (uint256 i = 0; i < count; ++i) {
             uint256 read;
-            (instructions[i], read) = InstructionCodec.decodeAt(data, pos);
+            uint256 nested;
+            (instructions[i], read, nested) = InstructionCodec.decodeAndCountAt(
+                data,
+                pos
+            );
             pos += read;
+            total += nested;
+            _assertInstructionLimit(total);
         }
 
         xcm = Xcm({instructions: instructions});
         bytesRead = pos - offset;
+    }
+
+    function _assertInstructionLimit(uint256 count) private pure {
+        if (count > MAX_INSTRUCTIONS_TO_DECODE) {
+            revert TooManyInstructions(count);
+        }
     }
 }

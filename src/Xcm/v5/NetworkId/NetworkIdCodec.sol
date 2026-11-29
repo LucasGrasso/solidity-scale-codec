@@ -9,7 +9,7 @@ import {
     ByGenesisParams,
     EthereumParams
 } from "./NetworkId.sol";
-import {LittleEndianU64} from "../../../LittleEndian/LittleEndianU64.sol";
+import {U64} from "../../../Scale/Unsigned/U64.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
@@ -128,10 +128,7 @@ library NetworkIdCodec {
         NetworkId memory networkId
     ) internal pure returns (ByForkParams memory params) {
         _assertVariant(networkId, NetworkIdVariant.ByFork);
-        params.blockNumber = LittleEndianU64.fromLittleEndian(
-            networkId.payload,
-            0
-        );
+        params.blockNumber = U64.decode(networkId.payload);
         params.blockHash = Bytes32.decodeAt(networkId.payload, 8);
     }
 

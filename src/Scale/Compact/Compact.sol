@@ -116,7 +116,12 @@ library Compact {
             uint8 m = (header >> 2) + 4;
             if (m > 32) revert ValueOutOfRange();
             if (data.length < offset + 1 + m) revert OffsetOutOfBounds();
-            value = LittleEndianU256.fromLittleEndian(data, offset + 1);
+            // The payload may be shorter than a word: load 32 bytes, then mask off the excess.
+            uint256 word;
+            assembly {
+                word := mload(add(add(data, 33), offset))
+            }
+            value = uint256(LittleEndianU256.toLittleEndian(word));
             if (m < 32) {
                 value &= (uint256(1) << (uint256(m) * 8)) - 1; // zero out bytes beyond m
             }

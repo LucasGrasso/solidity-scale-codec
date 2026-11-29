@@ -10,6 +10,7 @@ import {PalletInfoCodec} from "../PalletInfo/PalletInfoCodec.sol";
 import {MaybeErrorCode} from "../../v3/MaybeErrorCode/MaybeErrorCode.sol";
 import {MaybeErrorCodeCodec} from "../../v3/MaybeErrorCode/MaybeErrorCodeCodec.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
+import {MAX_PALLETS_INFO} from "../Constants.sol";
 import {LittleEndianU32} from "../../../LittleEndian/LittleEndianU32.sol";
 
 /// @notice Discriminant for the `Response` enum.
@@ -72,6 +73,9 @@ struct DispatchResultParams {
 
 using LittleEndianU32 for uint32;
 
+/// @notice A `PalletsInfo` response holds more than `MAX_PALLETS_INFO` entries.
+error TooManyPallets(uint256 count);
+
 // ============ Factory Functions ============
 
 /// @notice Creates a `Null` response.
@@ -128,6 +132,9 @@ function version(VersionParams memory params) pure returns (Response memory) {
 function palletsInfo(
     PalletsInfoParams memory params
 ) pure returns (Response memory) {
+    if (params.pallets.length > MAX_PALLETS_INFO) {
+        revert TooManyPallets(params.pallets.length);
+    }
     bytes memory encoded = Compact.encode(params.pallets.length);
     for (uint256 i = 0; i < params.pallets.length; ++i) {
         encoded = bytes.concat(

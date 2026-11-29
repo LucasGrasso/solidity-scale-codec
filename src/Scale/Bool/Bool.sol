@@ -6,6 +6,7 @@ pragma solidity ^0.8.28;
 /// @dev SCALE reference: https://docs.polkadot.com/polkadot-protocol/basics/data-encoding
 library Bool {
     error InvalidBoolLength();
+    error InvalidBoolValue(uint8 value);
 
     /// @notice Encodes a `bool` into SCALE format (1-byte).
     /// @param value The boolean to encode.
@@ -34,6 +35,7 @@ library Bool {
     }
 
     /// @notice Decodes a boolean at the specified offset.
+    /// @dev Reverts unless the byte is `0x00` or `0x01`.
     /// @param data The SCALE-encoded byte sequence.
     /// @param offset The byte offset to start decoding from.
     /// @return value The decoded `bool`.
@@ -42,6 +44,8 @@ library Bool {
         uint256 offset
     ) internal pure returns (bool value) {
         if (data.length < offset + 1) revert InvalidBoolLength();
-        return data[offset] != 0x00;
+        uint8 raw = uint8(data[offset]);
+        if (raw > 1) revert InvalidBoolValue(raw);
+        return raw == 1;
     }
 }

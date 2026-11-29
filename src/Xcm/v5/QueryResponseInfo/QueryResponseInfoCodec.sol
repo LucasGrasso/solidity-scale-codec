@@ -8,6 +8,7 @@ import {WeightCodec} from "../Weight/WeightCodec.sol";
 import {QueryId} from "../Types/QueryId.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {QueryResponseInfo} from "./QueryResponseInfo.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 
 /// @title SCALE Codec for XCM v5 `QueryResponseInfo`
 /// @notice SCALE-compliant encoder/decoder for the `QueryResponseInfo` type.
@@ -83,7 +84,7 @@ library QueryResponseInfoCodec {
 
         info = QueryResponseInfo({
             destination: destination,
-            queryId: QueryId.wrap(uint64(queryId)),
+            queryId: QueryId.wrap(UnsignedUtils.toU64(queryId)),
             maxWeight: maxWeight
         });
         bytesRead = pos - offset;

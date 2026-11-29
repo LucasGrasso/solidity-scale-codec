@@ -4,6 +4,8 @@ pragma solidity ^0.8.28;
 /// @title LittleEndianU32
 /// @notice Gas-optimized library for converting U32 from big-endian to little-endian
 library LittleEndianU32 {
+    error OffsetOutOfBounds();
+
     /// @notice Converts a `uint32` to little-endian `bytes4`
     /// @param value The `uint32` value to convert
     /// @return result The little-endian representation of the input `uint32` as a `bytes4`
@@ -30,6 +32,7 @@ library LittleEndianU32 {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint32 value) {
+        if (data.length < offset + 4) revert OffsetOutOfBounds();
         assembly {
             let ptr := add(add(data, 32), offset)
             for {
