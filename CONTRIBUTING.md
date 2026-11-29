@@ -84,9 +84,12 @@ All PRs run the following checks automatically:
 
 - **Tests** — `npm test` via Hardhat
 - **Docs build** — `npm run docs:build` to verify documentation compiles
-- **Lint** — `npm run lint:solhint`
+- **Lint and format** — `npm run lint:solhint` and `npm run format:prettier:check`
+- **Generated code** — the `codegen-*` scripts followed by `npm run format:prettier` must leave no changes. Edit the templates or generators in `codegen/`, not their output.
+- **Formal verification** — `halmos --root . --loop 32`
+- **Rust oracle** — `rust-encoder/output.txt` and `test/fixtures/xcm_random.json` must match the encoder output (see [rust-encoder/README.md](https://github.com/LucasGrasso/solidity-scale-codec/blob/main/rust-encoder/README.md)), and the differential tests must pass on a fresh seed
 
-All three must pass before a PR can be merged.
+All of them must pass before a PR can be merged. The same checks run on every push to `main`, and nothing is published unless they pass.
 
 ---
 

@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  # Pushes to `main` run these checks through `release.yml`, which publishes only if they pass.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test-and-docs:
@@ -32,3 +35,76 @@ jobs:
       - run: npm ci
       - run: npm run lint:solhint
       - run: npm run format:prettier:check
+
+  generated-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run codegen-unsigned
+      - run: npm run codegen-signed
+      - run: npm run codegen-array
+      - run: npm run codegen-bytes
+      - run: npm run format:prettier
+      - name: Fail if the committed files differ from the generator output
+        run: |
+          git status --short
+          git diff
+          test -z "$(git status --porcelain)"
+
+  formal-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - run: npm ci
+      - run: pip install halmos==0.3.3
+      - run: halmos --root . --loop 32
+
+  rust-oracle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-encoder
+      - run: cargo test --release --locked
+        working-directory: rust-encoder
+      - name: Regenerate the reference encodings
+        working-directory: rust-encoder
+        run: |
+          cargo run --release --locked > output.txt
+          cargo run --release --locked -- random > ../test/fixtures/xcm_random.json
+      - name: Fail if the committed files differ from the encoder output
+        run: |
+          git status --short
+          git diff --stat
+          test -z "$(git status --porcelain)"
+      - run: npm ci
+      # The run ID is the seed: new values on each run, and the same ones when a run is repeated.
+      - name: Differential tests with a fresh seed
+        run: |
+          echo "Seed: $GITHUB_RUN_ID"
+          cargo run --release --locked --manifest-path rust-encoder/Cargo.toml -- random "$GITHUB_RUN_ID" > test/fixtures/xcm_random.json
+          npx hardhat test solidity test/Xcm/Differential.t.sol

@@ -30,7 +30,7 @@ const barrel_output_dir = "src/Scale/";
 let output = `
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.28; \n
-`;
+import { Bytes } from "./Bytes/Bytes.sol"; \n`;
 for (const size of sizes) {
   output += `import { Bytes${size} } from "./Bytes/Bytes${size}.sol"; \n`;
 }

@@ -142,7 +142,17 @@ npx hardhat test nodejs
 
 ## Formal Verification
 
-The project includes formal verification tests using [Halmos](https://github.com/a16z/halmos), which proves codec properties hold for **all** possible inputs (not just random samples).
+The project includes formal verification tests using [Halmos](https://github.com/a16z/halmos), which symbolically checks codec properties over every input in each proof's scope, not just random samples. CI runs them on every pull request.
+
+### What is covered
+
+| Scope                                                                   | Properties                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bool`, fixed-width integers, little-endian conversion, `bytes`, arrays | Encoding properties such as round-trips and sizes. Inputs of variable length are bounded: see each file in `test/formal/` for the shapes checked.                                                                                                                                                      |
+| `Compact`                                                               | Round-trips, mode selection and sizes for every `uint256`.                                                                                                                                                                                                                                             |
+| Rejection                                                               | `bool` decoding accepts only `0x00` and `0x01`. Whatever `Compact` decoding accepts re-encodes to the same bytes, for inputs of up to 4 bytes in the single, two and four-byte modes, and for big-integer payloads of 4, 5, 8, 16, 31 and 32 bytes. Headers declaring more than 32 bytes are rejected. |
+
+**Not covered:** the XCM types and codecs have no proofs. They rely on unit tests.
 
 ### Prerequisites
 
