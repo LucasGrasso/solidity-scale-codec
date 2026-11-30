@@ -19,6 +19,8 @@ import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 library FungibilityCodec {
     error InvalidFungibilityLength();
     error InvalidFungibilityVariant(uint8 variant);
+    /// @notice A fungible asset has an amount of zero, which XCM does not allow.
+    error ZeroFungibleAmount();
 
     /// @notice Encodes a `Fungibility` struct into bytes.
     /// @param fungibility The `Fungibility` struct to encode.
@@ -45,7 +47,9 @@ library FungibilityCodec {
         uint256 payloadLength;
         ++offset;
         if (variant == uint8(FungibilityVariant.Fungible)) {
-            payloadLength = Compact.encodedSizeAt(data, offset);
+            uint256 amount;
+            (amount, payloadLength) = Compact.decodeAt(data, offset);
+            _assertNonZero(amount);
         } else if (variant == uint8(FungibilityVariant.NonFungible)) {
             payloadLength = AssetInstanceCodec.encodedSizeAt(data, offset);
         } else {
@@ -107,6 +111,7 @@ library FungibilityCodec {
     ) internal pure returns (FungibleParams memory params) {
         _assertVariant(fungibility, FungibilityVariant.Fungible);
         (uint256 decodedAmount, ) = Compact.decode(fungibility.payload);
+        _assertNonZero(decodedAmount);
         params.amount = UnsignedUtils.toU128(decodedAmount);
     }
 
@@ -118,6 +123,10 @@ library FungibilityCodec {
     ) internal pure returns (NonFungibleParams memory params) {
         _assertVariant(fungibility, FungibilityVariant.NonFungible);
         (params.instance, ) = AssetInstanceCodec.decode(fungibility.payload);
+    }
+
+    function _assertNonZero(uint256 amount) private pure {
+        if (amount == 0) revert ZeroFungibleAmount();
     }
 
     function _assertVariant(

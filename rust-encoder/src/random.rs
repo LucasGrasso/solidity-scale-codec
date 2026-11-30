@@ -17,6 +17,7 @@ use staging_xcm::v5::{
 pub const DEFAULT_SEED: u64 = 0x5343_414c_4558_434d;
 const CASES_PER_VARIANT: usize = 12;
 const PROGRAMS: usize = 60;
+const ASSET_PAIRS: usize = 1200;
 const INSTRUCTION_VARIANTS: usize = 52;
 const JUNCTION_VARIANTS: usize = 10;
 const NETWORK_VARIANTS: usize = 8;
@@ -25,15 +26,35 @@ const RESPONSE_VARIANTS: usize = 6;
 const MAX_NESTING: usize = 2;
 
 /// SplitMix64: tiny, and stable across dependency upgrades, so the fixtures are reproducible.
-struct Rng(u64);
+struct Rng {
+    state: u64,
+    draws: u64,
+    /// Replaces the result of one draw, given by its index, to make a near copy of a value.
+    altered: Option<(u64, u64)>,
+}
 
 impl Rng {
+    fn new(seed: u64) -> Self {
+        Rng {
+            state: seed,
+            draws: 0,
+            altered: None,
+        }
+    }
+
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
+        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.state;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
+        z ^= z >> 31;
+        if let Some((index, salt)) = self.altered {
+            if index == self.draws {
+                z ^= salt;
+            }
+        }
+        self.draws += 1;
+        z
     }
 
     fn below(&mut self, bound: usize) -> usize {
@@ -543,6 +564,339 @@ fn instruction(r: &mut Rng, variant: usize, nesting: usize) -> Instruction<()> {
     }
 }
 
+// ===== Asset ordering =====
+//
+// Independent random assets almost never share a path, so they would barely exercise the ordering
+// rule. These come from a tiny domain, where pairs often differ in a single field. The numbers are
+// chosen so that comparing little-endian or compact bytes would give a different order than
+// comparing values.
+
+const NEARBY_NUMBERS: [u32; 6] = [1, 2, 255, 256, 16_384, 1 << 30];
+
+fn nearby(r: &mut Rng) -> u32 {
+    NEARBY_NUMBERS[r.below(NEARBY_NUMBERS.len())]
+}
+
+fn nearby_bytes<const N: usize>(r: &mut Rng) -> [u8; N] {
+    // Only the ends vary. Opposite changes to them show that the first byte takes precedence.
+    let mut out = [0; N];
+    out[0] = r.below(2) as u8;
+    out[N - 1] = r.below(2) as u8;
+    out
+}
+
+fn nearby_network(r: &mut Rng) -> NetworkId {
+    match r.below(5) {
+        0 => NetworkId::ByGenesis(nearby_bytes(r)),
+        1 => NetworkId::ByFork {
+            block_number: nearby(r).into(),
+            block_hash: nearby_bytes(r),
+        },
+        2 => NetworkId::Ethereum {
+            chain_id: nearby(r).into(),
+        },
+        3 => NetworkId::Polkadot,
+        _ => NetworkId::PolkadotBulletin,
+    }
+}
+
+fn nearby_body_part(r: &mut Rng) -> BodyPart {
+    let (nom, denom) = (nearby(r), nearby(r));
+    match r.below(5) {
+        0 => BodyPart::Voice,
+        1 => BodyPart::Members { count: nom },
+        2 => BodyPart::Fraction { nom, denom },
+        3 => BodyPart::AtLeastProportion { nom, denom },
+        _ => BodyPart::MoreThanProportion { nom, denom },
+    }
+}
+
+fn nearby_junction(r: &mut Rng, variant: usize) -> Junction {
+    match variant {
+        0 => Junction::Parachain(nearby(r)),
+        1 => Junction::AccountId32 {
+            network: r.option(nearby_network),
+            id: nearby_bytes(r),
+        },
+        2 => Junction::AccountIndex64 {
+            network: r.option(nearby_network),
+            index: nearby(r).into(),
+        },
+        3 => Junction::AccountKey20 {
+            network: r.option(nearby_network),
+            key: nearby_bytes(r),
+        },
+        4 => Junction::PalletInstance(r.below(3) as u8),
+        5 => Junction::GeneralIndex(nearby(r).into()),
+        6 => Junction::GeneralKey {
+            length: 1 + r.below(2) as u8,
+            data: nearby_bytes(r),
+        },
+        7 => Junction::OnlyChild,
+        8 => Junction::Plurality {
+            id: match r.below(3) {
+                0 => BodyId::Moniker(nearby_bytes(r)),
+                1 => BodyId::Index(nearby(r)),
+                _ => BodyId::Unit,
+            },
+            part: nearby_body_part(r),
+        },
+        _ => Junction::GlobalConsensus(nearby_network(r)),
+    }
+}
+
+fn nearby_fungibility(r: &mut Rng) -> Fungibility {
+    if r.flag() {
+        return Fungibility::Fungible(nearby(r).into());
+    }
+    Fungibility::NonFungible(match r.below(6) {
+        0 => AssetInstance::Undefined,
+        1 => AssetInstance::Index(nearby(r).into()),
+        2 => AssetInstance::Array4(nearby_bytes(r)),
+        3 => AssetInstance::Array8(nearby_bytes(r)),
+        4 => AssetInstance::Array16(nearby_bytes(r)),
+        _ => AssetInstance::Array32(nearby_bytes(r)),
+    })
+}
+
+/// A location, usually with one junction of the given variant, so that its fields decide the order.
+fn nearby_location(r: &mut Rng, variant: usize) -> Location {
+    let mut path = Junctions::Here;
+    let length = [0, 1, 1, 1, 1, 1, 1, 2][r.below(8)];
+    for _ in 0..length {
+        path.push(nearby_junction(r, variant)).expect("short path");
+    }
+    Location::new(u8::from(r.below(8) == 0), path)
+}
+
+/// Builds the same value twice, the second time with one random choice altered. The two usually
+/// differ in a single field, which then decides their order.
+fn near_copies<T>(r: &mut Rng, make: impl Fn(&mut Rng) -> T) -> (T, T) {
+    let seed = r.next();
+    let mut original = Rng::new(seed);
+    let first = make(&mut original);
+    let mut copy = Rng::new(seed);
+    // A salt that is not a multiple of small bounds, so that the altered choice usually changes.
+    copy.altered = Some((r.next() % original.draws.max(1), r.next()));
+    (first, make(&mut copy))
+}
+
+fn asset_pair(r: &mut Rng, variant: usize) -> [Asset; 2] {
+    let (first_location, second_location) = match r.below(4) {
+        // Unrelated paths, often with different kinds of junction.
+        0 => {
+            let other = r.below(JUNCTION_VARIANTS);
+            (nearby_location(r, variant), nearby_location(r, other))
+        }
+        // The same ID, which has rules of its own.
+        1 => {
+            let location = nearby_location(r, variant);
+            (location.clone(), location)
+        }
+        _ => near_copies(r, |r| nearby_location(r, variant)),
+    };
+    let (first_fun, second_fun) = if r.flag() {
+        near_copies(r, nearby_fungibility)
+    } else {
+        (nearby_fungibility(r), nearby_fungibility(r))
+    };
+    [
+        Asset {
+            id: AssetId(first_location),
+            fun: first_fun,
+        },
+        Asset {
+            id: AssetId(second_location),
+            fun: second_fun,
+        },
+    ]
+}
+
+// Random pairs cannot be relied on to isolate every field, so these lists do it by construction.
+// In each tuple the two values differ in what is being compared, and the first orders lower.
+// Numbers are 1 and 256, whose little-endian bytes sort the other way round. Where there are two
+// fields, they change in opposite directions, which shows that the first one takes precedence.
+
+/// `[1, 0, .., 0]` orders above `[0, .., 0, 1]`.
+fn ends<const N: usize>(first: u8, last: u8) -> [u8; N] {
+    let mut out = [0; N];
+    out[0] = first;
+    out[N - 1] = last;
+    out
+}
+
+fn ordered_networks() -> Vec<(NetworkId, NetworkId)> {
+    use NetworkId::*;
+    let fork = |block_number, block_hash| ByFork {
+        block_number,
+        block_hash,
+    };
+    vec![
+        (ByGenesis(ends(0, 1)), ByGenesis(ends(1, 0))),
+        (fork(1, ends(1, 0)), fork(256, ends(0, 1))),
+        (fork(1, ends(0, 1)), fork(1, ends(1, 0))),
+        (Ethereum { chain_id: 1 }, Ethereum { chain_id: 256 }),
+        (ByGenesis([0xff; 32]), fork(0, [0; 32])),
+        (fork(256, [0xff; 32]), Polkadot),
+        (Kusama, Ethereum { chain_id: 0 }),
+        (Ethereum { chain_id: 256 }, BitcoinCore),
+        (BitcoinCash, PolkadotBulletin),
+    ]
+}
+
+fn ordered_body_parts() -> Vec<(BodyPart, BodyPart)> {
+    use BodyPart::*;
+    let fraction = |nom, denom| Fraction { nom, denom };
+    let at_least = |nom, denom| AtLeastProportion { nom, denom };
+    let more_than = |nom, denom| MoreThanProportion { nom, denom };
+    vec![
+        (Members { count: 1 }, Members { count: 256 }),
+        (fraction(1, 256), fraction(256, 1)),
+        (fraction(1, 1), fraction(1, 256)),
+        (at_least(1, 256), at_least(256, 1)),
+        (at_least(1, 1), at_least(1, 256)),
+        (more_than(1, 256), more_than(256, 1)),
+        (more_than(1, 1), more_than(1, 256)),
+        (Voice, Members { count: 0 }),
+    ]
+}
+
+fn ordered_junctions() -> Vec<(Junction, Junction)> {
+    use Junction::*;
+    let id32 = |network, id| AccountId32 { network, id };
+    let index64 = |network, index| AccountIndex64 { network, index };
+    let key20 = |network, key| AccountKey20 { network, key };
+    let general_key = |length, data| GeneralKey { length, data };
+    let plurality = |id, part| Plurality { id, part };
+    let low = Some(NetworkId::Polkadot);
+    let high = Some(NetworkId::Kusama);
+
+    let mut pairs = vec![
+        (Parachain(1), Parachain(256)),
+        (id32(low, ends(1, 0)), id32(high, ends(0, 1))),
+        (id32(None, ends(1, 0)), id32(low, ends(0, 1))),
+        (id32(low, ends(0, 1)), id32(low, ends(1, 0))),
+        (index64(low, 256), index64(high, 1)),
+        (index64(None, 256), index64(low, 1)),
+        (index64(low, 1), index64(low, 256)),
+        (key20(low, ends(1, 0)), key20(high, ends(0, 1))),
+        (key20(None, ends(1, 0)), key20(low, ends(0, 1))),
+        (key20(low, ends(0, 1)), key20(low, ends(1, 0))),
+        (PalletInstance(1), PalletInstance(2)),
+        (GeneralIndex(1), GeneralIndex(256)),
+        (general_key(1, ends(1, 0)), general_key(2, ends(0, 1))),
+        (general_key(1, ends(0, 1)), general_key(1, ends(1, 0))),
+        (
+            plurality(BodyId::Moniker(ends(0, 1)), BodyPart::Voice),
+            plurality(BodyId::Moniker(ends(1, 0)), BodyPart::Voice),
+        ),
+        (
+            plurality(BodyId::Index(1), BodyPart::Voice),
+            plurality(BodyId::Index(256), BodyPart::Voice),
+        ),
+        (
+            plurality(BodyId::Unit, BodyPart::Members { count: 1 }),
+            plurality(BodyId::Executive, BodyPart::Voice),
+        ),
+        // Different kinds of junction order by kind.
+        (Parachain(256), PalletInstance(0)),
+    ];
+    pairs.extend(
+        ordered_body_parts()
+            .into_iter()
+            .map(|(a, b)| (plurality(BodyId::Unit, a), plurality(BodyId::Unit, b))),
+    );
+    for (a, b) in ordered_networks() {
+        pairs.push((GlobalConsensus(a), GlobalConsensus(b)));
+        pairs.push((id32(Some(a), ends(1, 0)), id32(Some(b), ends(0, 1))));
+        pairs.push((index64(Some(a), 256), index64(Some(b), 1)));
+        pairs.push((key20(Some(a), ends(1, 0)), key20(Some(b), ends(0, 1))));
+    }
+    pairs
+}
+
+fn ordered_instances() -> Vec<(AssetInstance, AssetInstance)> {
+    use AssetInstance::*;
+    vec![
+        (Index(1), Index(256)),
+        (Array4(ends(0, 1)), Array4(ends(1, 0))),
+        (Array8(ends(0, 1)), Array8(ends(1, 0))),
+        (Array16(ends(0, 1)), Array16(ends(1, 0))),
+        (Array32(ends(0, 1)), Array32(ends(1, 0))),
+        (Undefined, Index(0)),
+        (Index(256), Array4([0; 4])),
+    ]
+}
+
+fn ordered_assets() -> Vec<(Asset, Asset)> {
+    let asset = |parents, path: Junctions, fun| Asset {
+        id: AssetId(Location::new(parents, path)),
+        fun,
+    };
+    let one = || Fungibility::Fungible(1);
+    let path = |junctions: &[Junction]| {
+        let mut path = Junctions::Here;
+        for junction in junctions {
+            path.push(*junction).expect("short path");
+        }
+        path
+    };
+    let mut pairs = Vec::new();
+    // Fungible assets are accepted exactly when their IDs increase.
+    for (a, b) in ordered_junctions() {
+        pairs.push((asset(0, path(&[a]), one()), asset(0, path(&[b]), one())));
+    }
+    let (low, high) = (Junction::Parachain(1), Junction::Parachain(256));
+    pairs.push((
+        asset(0, path(&[high]), one()),
+        asset(1, path(&[low]), one()),
+    ));
+    pairs.push((
+        asset(0, path(&[high]), one()),
+        asset(0, path(&[low, low]), one()),
+    ));
+    pairs.push((
+        asset(0, path(&[low, high]), one()),
+        asset(0, path(&[high, low]), one()),
+    ));
+    pairs.push((
+        asset(0, path(&[low, low]), one()),
+        asset(0, path(&[low, high]), one()),
+    ));
+    // Non-fungibles with the same ID are ordered by instance.
+    for (a, b) in ordered_instances() {
+        pairs.push((
+            asset(0, Junctions::Here, Fungibility::NonFungible(a)),
+            asset(0, Junctions::Here, Fungibility::NonFungible(b)),
+        ));
+    }
+    pairs
+}
+
+/// Two-element lists as sent on the wire, in any order. The "fields" entry of each is the
+/// reference verdict: whether the list decodes.
+fn asset_lists(r: &mut Rng) -> Section {
+    let mut out = Section {
+        name: "assetLists",
+        encoded: Vec::new(),
+        fields: Vec::new(),
+    };
+    // Every pair from the fixed table, in both orders.
+    let mut lists: Vec<[Asset; 2]> = ordered_assets()
+        .into_iter()
+        .flat_map(|(a, b)| [[a.clone(), b.clone()], [b, a]])
+        .collect();
+    lists.extend((0..ASSET_PAIRS).map(|case| asset_pair(r, case % JUNCTION_VARIANTS)));
+    for pair in lists {
+        // A `Vec` has the same encoding as `Assets`, but keeps the given order.
+        let encoded = pair.to_vec().encode();
+        let accepted = Assets::decode(&mut &encoded[..]).is_ok();
+        out.encoded.push(encoded);
+        out.fields.push(vec![u8::from(accepted)]);
+    }
+    out
+}
+
 macro_rules! fields {
     ($($field:expr),*) => {{
         #[allow(unused_mut)]
@@ -770,7 +1124,7 @@ fn json_array(items: &[Vec<u8>]) -> String {
 
 /// Renders the fixtures as JSON. The same seed always gives the same output.
 pub fn fixtures(seed: u64) -> String {
-    let mut r = Rng(seed);
+    let mut r = Rng::new(seed);
     let sections = [
         section(
             "instructions",
@@ -797,6 +1151,7 @@ pub fn fixtures(seed: u64) -> String {
             response_fields,
         ),
         section("programs", PROGRAMS, |_| program(&mut r, 0), |_| Vec::new()),
+        asset_lists(&mut r),
     ];
 
     let body: Vec<_> = sections

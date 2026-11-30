@@ -6,6 +6,7 @@ import {AssetCodec} from "../Asset/AssetCodec.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {MAX_ITEMS_IN_ASSETS} from "../Constants.sol";
 import {Assets} from "./Assets.sol";
+import {AssetOrdering} from "./AssetOrdering.sol";
 
 /// @title SCALE Codec for XCM v5 `Assets`
 /// @notice SCALE-compliant encoder/decoder for the `Assets` type.
@@ -14,6 +15,8 @@ import {Assets} from "./Assets.sol";
 library AssetsCodec {
     error InvalidAssetsLength();
     error InvalidAssetsPayload();
+    /// @notice The asset at `index` is out of order, or duplicates the one before it.
+    error AssetsNotSortedAndDeduplicated(uint256 index);
 
     /// @notice Encodes an `Assets` struct into bytes.
     /// @param assets The `Assets` struct to encode. Assumes that the `items` array is properly constructed according to the invariants specified in the `Assets` struct definition.
@@ -45,9 +48,20 @@ library AssetsCodec {
             revert InvalidAssetsPayload();
         }
         uint256 currentOffset = offset + bytesRead;
-        for (uint256 i = 0; i < length; ++i) {
-            uint256 assetSize = AssetCodec.encodedSizeAt(data, currentOffset);
-            currentOffset += assetSize;
+        // A single asset is always in order, and can be sized without decoding it.
+        if (length == 1) {
+            currentOffset += AssetCodec.encodedSizeAt(data, currentOffset);
+        } else {
+            Asset memory previous;
+            for (uint256 i = 0; i < length; ++i) {
+                (Asset memory asset, uint256 assetSize) = AssetCodec.decodeAt(
+                    data,
+                    currentOffset
+                );
+                if (i != 0) _assertOrder(previous, asset, i);
+                previous = asset;
+                currentOffset += assetSize;
+            }
         }
         return currentOffset - offset;
     }
@@ -85,10 +99,21 @@ library AssetsCodec {
                 data,
                 currentOffset
             );
+            if (i != 0) _assertOrder(items[i - 1], asset, i);
             items[i] = asset;
             currentOffset += assetBytesRead;
         }
         assets = Assets({items: items});
         bytesRead = 1 + currentOffset - offset - 1;
+    }
+
+    function _assertOrder(
+        Asset memory previous,
+        Asset memory next,
+        uint256 index
+    ) private pure {
+        if (!AssetOrdering.canFollow(previous, next)) {
+            revert AssetsNotSortedAndDeduplicated(index);
+        }
     }
 }
