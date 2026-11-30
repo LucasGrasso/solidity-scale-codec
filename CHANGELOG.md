@@ -1,5 +1,36 @@
 # Changelog
 
+## 5.0.0
+
+### Major Changes
+
+- b0f7716: Three more decoding rules now match `polkadot-sdk`, so input that was previously accepted can revert:
+  - `Assets` lists must be sorted and deduplicated, by the same rule as `Assets::from_sorted_and_deduplicated` (`AssetsNotSortedAndDeduplicated`). `AssetsCodec.encode` still writes lists in the order given.
+  - `MaybeErrorCode` error data is limited to `MAX_DISPATCH_ERROR_LEN` (128) bytes when decoding, as it already was when building (`MaybeErrorCodeTooLong`).
+  - A fungible amount of zero is rejected when decoding, including by `FungibilityCodec.asFungible` (`ZeroFungibleAmount`). The `fungible` builder does not check the amount.
+
+- 9c38fe5: Decoders now reject input that was previously accepted or silently altered:
+  - Booleans and `Option` flags must be `0x00` or `0x01` (`Bool.InvalidBoolValue`), including `InitiateTransfer.preserveOrigin`, `ExchangeAsset.maximal` and `SetFeesMode.jitWithdraw`.
+  - Integers that don't fit in `PalletInfo` fields or in a `QueryResponseInfo` query ID revert (`NumberTooLarge`) instead of being truncated.
+  - The `fromLittleEndian` functions and the `asTrap`, `asFork`, `asVersion` and `asExecutionResult` helpers revert on short input instead of reading past it.
+  - `PalletsInfo` is limited to `MAX_PALLETS_INFO` (64) entries, and over-long pallet names are rejected when sizing as well as decoding.
+  - Decoding XCM is limited to `MAX_XCM_DECODE_DEPTH` (8) nested levels and `MAX_INSTRUCTIONS_TO_DECODE` (100) instructions in total.
+
+### Patch Changes
+
+- a72197c: Reduce gas use without changing any encoding or the decoding rules:
+  - Byte copies in `Bytes`, `BytesUtils.copy`, `Address` and `VersionedXcmCodec` work a word at a time.
+  - Array encoders allocate their result once instead of once per element.
+  - `XcmBuilder` no longer allocates placeholder instructions on every append.
+  - `XcmCodec.encode` writes programs of 32 or more instructions into a single buffer.
+  - `Compact` big-integer encoding no longer loops over each byte.
+  - Adds `BytesUtils.write`.
+  - Integers are read with a single memory load instead of one per byte, and integer array decoders no longer check bounds twice per element.
+
+- 60a26fb: Fix two XCM v5 encodings that did not match `polkadot-sdk`:
+  - `InitiateTransfer`: `remoteXcm` is now written as is. Previously a byte-length prefix was added before the already encoded `Xcm`, and the decoder read the instruction count as a byte length. `remoteXcm` must be a SCALE-encoded `Xcm`; use `hex"00"` for an empty one. Empty bytes now revert with `InvalidInstruction`.
+  - `ExpectError`: the instruction index is now a fixed-width little-endian `u32` instead of a compact integer.
+
 ## 4.0.0
 
 ### Major Changes
