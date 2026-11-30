@@ -867,6 +867,15 @@ contract NestedFields {
         );
     }
 
+    /// @dev Reverts unless both ways of walking an asset list accept it.
+    function assetList(bytes memory data) external pure {
+        AssetsCodec.decode(data);
+    }
+
+    function assetListSize(bytes memory data) external pure returns (uint256) {
+        return AssetsCodec.encodedSizeAt(data, 0);
+    }
+
     function program(
         bytes memory data
     ) external pure returns (bytes memory encoded, uint256 bytesRead) {
@@ -1113,6 +1122,59 @@ contract DifferentialTest is Test {
             );
             assertEq(bytesRead, encoded[i].length, context);
             assertEq(reencoded, encoded[i], context);
+        }
+    }
+
+    // Each case is a two-element list and whether the reference implementation accepts it.
+    function testAssetOrderingMatchesReference() public view {
+        string memory json = vm.readFile(FIXTURES);
+        bytes[] memory encoded = vm.parseJsonBytesArray(
+            json,
+            ".assetLists.encoded"
+        );
+        bytes[] memory verdicts = vm.parseJsonBytesArray(
+            json,
+            ".assetLists.fields"
+        );
+        assertEq(verdicts.length, encoded.length, "mismatched fixtures");
+
+        uint256 accepted;
+        for (uint256 i = 0; i < encoded.length; ++i) {
+            string memory context = _context(json, ".assetLists", i);
+            bool expected = verdicts[i][0] != 0;
+            if (expected) ++accepted;
+            _checkRejection(
+                abi.encodeCall(nestedFields.assetList, (encoded[i])),
+                expected,
+                context
+            );
+            _checkRejection(
+                abi.encodeCall(nestedFields.assetListSize, (encoded[i])),
+                expected,
+                context
+            );
+        }
+        // Both verdicts must be well represented for the comparison to mean anything.
+        assertGt(accepted, encoded.length / 5, "too few accepted lists");
+        assertLt(accepted, (encoded.length * 4) / 5, "too few rejected lists");
+    }
+
+    function _checkRejection(
+        bytes memory call_,
+        bool expected,
+        string memory context
+    ) private view {
+        (bool success, bytes memory result) = address(nestedFields).staticcall(
+            call_
+        );
+        assertEq(success, expected, context);
+        // A rejection must be about the order, not about some other defect in the case.
+        if (!success) {
+            assertEq(
+                bytes4(result),
+                AssetsCodec.AssetsNotSortedAndDeduplicated.selector,
+                context
+            );
         }
     }
 

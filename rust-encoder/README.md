@@ -44,7 +44,7 @@ If XCM encoding changes, regenerate this file and update corresponding test file
 
 ## Differential Tests
 
-`test/Xcm/Differential.t.sol` reads random XCM values from `test/fixtures/xcm_random.json`. For each one it checks that Solidity re-encodes the reference bytes exactly, and that the `as*` helpers return each field's reference value. It covers every `Instruction`, `Junction`, `NetworkId` and `Response` variant, plus whole programs. The `as*` helpers of other types are not checked this way.
+`test/Xcm/Differential.t.sol` reads random XCM values from `test/fixtures/xcm_random.json`. For each one it checks that Solidity re-encodes the reference bytes exactly, and that the `as*` helpers return each field's reference value. It covers every `Instruction`, `Junction`, `NetworkId` and `Response` variant, plus whole programs. It also checks that two-element asset lists are accepted or rejected as the reference implementation does: a fixed table that isolates each compared field, plus random near-identical pairs. The `as*` helpers of other types are not checked this way.
 
 Regenerate the committed fixtures with the fixed default seed:
 

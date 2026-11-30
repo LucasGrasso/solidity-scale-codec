@@ -35,6 +35,14 @@ import {
     NetworkIdVariant
 } from "../src/Xcm/v5/NetworkId/NetworkId.sol";
 import {InstructionCodec} from "../src/Xcm/v5/Instruction/InstructionCodec.sol";
+import {AssetsCodec} from "../src/Xcm/v5/Assets/AssetsCodec.sol";
+import {Bytes} from "../src/Scale/Bytes/Bytes.sol";
+import {MaybeErrorCodeCodec} from "../src/Xcm/v3/MaybeErrorCode/MaybeErrorCodeCodec.sol";
+import {
+    MaybeErrorCode,
+    MaybeErrorCodeVariant,
+    MaybeErrorCodeTooLong
+} from "../src/Xcm/v3/MaybeErrorCode/MaybeErrorCode.sol";
 import {XcmCodec} from "../src/Xcm/v5/Xcm/XcmCodec.sol";
 
 contract StrictnessWrapper {
@@ -123,6 +131,34 @@ contract StrictnessWrapper {
     function xcm(bytes memory data) external pure returns (uint256) {
         (, uint256 bytesRead) = XcmCodec.decode(data);
         return bytesRead;
+    }
+
+    function assets(bytes memory data) external pure {
+        AssetsCodec.decode(data);
+    }
+
+    function assetsSize(bytes memory data) external pure {
+        AssetsCodec.encodedSizeAt(data, 0);
+    }
+
+    function maybeErrorCode(bytes memory data) external pure {
+        MaybeErrorCodeCodec.decode(data);
+    }
+
+    function maybeErrorCodeSize(bytes memory data) external pure {
+        MaybeErrorCodeCodec.encodedSizeAt(data, 0);
+    }
+
+    function asError(bytes memory payload) external pure {
+        MaybeErrorCodeCodec.asError(
+            MaybeErrorCode(MaybeErrorCodeVariant.Error, payload)
+        );
+    }
+
+    function asTruncatedError(bytes memory payload) external pure {
+        MaybeErrorCodeCodec.asTruncatedError(
+            MaybeErrorCode(MaybeErrorCodeVariant.TruncatedError, payload)
+        );
     }
 
     function xcmSize(bytes memory data) external pure returns (uint256) {
@@ -370,5 +406,75 @@ contract DecodeStrictnessTest is Test {
             )
         );
         wrapper.xcm(abi.encodePacked(hex"08", appendix, appendix));
+    }
+
+    // ============ Asset ordering ============
+
+    // Each asset is: parents, `Here`, then a fungibility.
+    function _expectUnordered(bytes memory data, uint256 index) private {
+        bytes memory expected = abi.encodeWithSelector(
+            AssetsCodec.AssetsNotSortedAndDeduplicated.selector,
+            index
+        );
+        vm.expectRevert(expected);
+        wrapper.assets(data);
+        vm.expectRevert(expected);
+        wrapper.assetsSize(data);
+    }
+
+    function testAssetsInOrder() public view {
+        // Fungible assets with parents 0 and 1
+        wrapper.assets(hex"080000000401000004");
+        wrapper.assetsSize(hex"080000000401000004");
+    }
+
+    function testAssetsOutOfOrder() public {
+        _expectUnordered(hex"080100000400000004", 1);
+    }
+
+    function testAssetsDuplicateFungibleId() public {
+        _expectUnordered(hex"080000000400000008", 1);
+    }
+
+    function testAssetsDuplicateNonFungible() public {
+        // Twice: parents 0, `Here`, NonFungible(Undefined)
+        _expectUnordered(hex"080000010000000100", 1);
+    }
+
+    function testAssetsReportFirstOffendingIndex() public {
+        // parents 0, 2, 1
+        _expectUnordered(hex"0c000000040200000401000004", 2);
+    }
+
+    // ============ MaybeErrorCode length ============
+
+    function testMaybeErrorCodeAtLimit() public view {
+        bytes memory payload = Bytes.encode(new bytes(128));
+        for (uint8 variant = 1; variant <= 2; ++variant) {
+            bytes memory data = abi.encodePacked(variant, payload);
+            wrapper.maybeErrorCode(data);
+            wrapper.maybeErrorCodeSize(data);
+        }
+        wrapper.asError(payload);
+        wrapper.asTruncatedError(payload);
+    }
+
+    function testMaybeErrorCodeAboveLimit() public {
+        bytes memory payload = Bytes.encode(new bytes(129));
+        bytes memory expected = abi.encodeWithSelector(
+            MaybeErrorCodeTooLong.selector,
+            uint256(129)
+        );
+        for (uint8 variant = 1; variant <= 2; ++variant) {
+            bytes memory data = abi.encodePacked(variant, payload);
+            vm.expectRevert(expected);
+            wrapper.maybeErrorCode(data);
+            vm.expectRevert(expected);
+            wrapper.maybeErrorCodeSize(data);
+        }
+        vm.expectRevert(expected);
+        wrapper.asError(payload);
+        vm.expectRevert(expected);
+        wrapper.asTruncatedError(payload);
     }
 }

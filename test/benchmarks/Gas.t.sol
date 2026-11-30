@@ -527,4 +527,33 @@ contract GasBenchmark is Test {
         InstructionCodec.encodedSizeAt(data, 0);
         _log("Instruction.size/oneCompact_Trap", start);
     }
+
+    // ===== Asset lists =====
+
+    // Distinct fungible assets in ascending order: `parents` increases along the list.
+    function _assetsDecode(uint256 count) private view {
+        bytes memory data = Compact.encode(count);
+        for (uint256 i = 0; i < count; ++i) {
+            // parents, Here, Fungible(1)
+            data = bytes.concat(data, bytes1(uint8(i)), hex"000004");
+        }
+        uint256 start = gasleft();
+        AssetsCodec.decode(data);
+        _log(string.concat("AssetsCodec.decode/", vm.toString(count)), start);
+        start = gasleft();
+        AssetsCodec.encodedSizeAt(data, 0);
+        _log(string.concat("AssetsCodec.size/", vm.toString(count)), start);
+    }
+
+    function testGas_AssetsDecode1() public view {
+        _assetsDecode(1);
+    }
+
+    function testGas_AssetsDecode2() public view {
+        _assetsDecode(2);
+    }
+
+    function testGas_AssetsDecode20() public view {
+        _assetsDecode(20);
+    }
 }
