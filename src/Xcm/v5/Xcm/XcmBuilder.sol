@@ -680,14 +680,26 @@ library XcmBuilder {
         Xcm memory xcm,
         Instruction memory instruction
     ) private pure returns (Xcm memory) {
-        uint256 length = xcm.instructions.length;
-        Instruction[] memory instructions = new Instruction[](length + 1);
-
-        for (uint256 i = 0; i < length; ++i) {
-            instructions[i] = xcm.instructions[i];
+        Instruction[] memory previous = xcm.instructions;
+        uint256 length = previous.length;
+        Instruction[] memory instructions;
+        // `new Instruction[](n)` would also allocate `n` empty structs, which are immediately
+        // replaced. Only the array of references is needed, and every slot is written below.
+        assembly ("memory-safe") {
+            instructions := mload(0x40)
+            mstore(instructions, add(length, 1))
+            let dest := add(instructions, 32)
+            let src := add(previous, 32)
+            let end := add(src, mul(length, 32))
+            for {} lt(src, end) {
+                src := add(src, 32)
+                dest := add(dest, 32)
+            } {
+                mstore(dest, mload(src))
+            }
+            mstore(dest, instruction)
+            mstore(0x40, add(dest, 32))
         }
-
-        instructions[length] = instruction;
         return fromInstructions(instructions);
     }
 }

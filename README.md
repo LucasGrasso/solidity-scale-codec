@@ -12,7 +12,7 @@
 
 This library provides a Highly-Modular implementation of SCALE in solidity.
 
-## Instalation
+## Installation
 
 ```bash
 # Install with npm
@@ -25,13 +25,13 @@ pnpm add solidity-scale-codec
 
 ## Examples of different types
 
-| Type      | Description                                                                                                                                                                                                                                             | Example | Encoding   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- |
-| `bool`    | Boolean values are encoded using the least significant bit of a single byte.                                                                                                                                                                            | `true`  | `0x01`     |
-| `uintN`   | Unsigned integers are encoded using a fixed-width little-endian (LE) format.                                                                                                                                                                            | `42`    | `0x2a00`   |
-| `intN`    | Signed integers are encoded using a fixed-width twos-complement little-endian (LE) format.                                                                                                                                                              | `-1`    | `0xff`     |
-| `Compact` | A "compact" or general integer encoding is sufficient for encoding large integers (up to 2\*\*536) and is more efficient at encoding most values than the fixed-width version. (Though for single-byte values, the fixed-width integer is never worse.) | `0`     | `0x00`     |
-| `Arrays`  | A collection of same-typed values is encoded, prefixed with a compact encoding of the number of items, followed by each item's encoding concatenated in turn. Currently `[uintN]`,`[intN]`, `[bool]` are supported.                                     | `[1,0]` | `0x080100` |
+| Type      | Description                                                                                                                                                                                                                                                                                                                | Example              | Encoding   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------- |
+| `bool`    | Boolean values are encoded as a single byte, `0x00` or `0x01`. Decoding rejects any other byte.                                                                                                                                                                                                                            | `true`               | `0x01`     |
+| `uintN`   | Unsigned integers are encoded using a fixed-width little-endian (LE) format.                                                                                                                                                                                                                                               | `42` as `uint16`     | `0x2a00`   |
+| `intN`    | Signed integers are encoded using a fixed-width twos-complement little-endian (LE) format.                                                                                                                                                                                                                                 | `-1` as `int8`       | `0xff`     |
+| `Compact` | A "compact" or general integer encoding is sufficient for encoding large integers (up to 2\*\*536 - 1 in the SCALE format; this library supports the `uint256` range) and is more efficient at encoding most values than the fixed-width version. (Though for single-byte values, the fixed-width integer is never worse.) | `0`                  | `0x00`     |
+| `Arrays`  | A collection of same-typed values is encoded, prefixed with a compact encoding of the number of items, followed by each item's encoding concatenated in turn. Currently `[uintN]`,`[intN]`, `[bool]` are supported.                                                                                                        | `[1,0]` as `uint8[]` | `0x080100` |
 
 See the [Definitions](https://lucasgrasso.github.io/solidity-scale-codec/guides/Definitions.html) for more details on the encoding of different types.
 

@@ -36,15 +36,11 @@ library LittleEndianU64 {
         uint256 offset
     ) internal pure returns (uint64 value) {
         if (data.length < offset + 8) revert OffsetOutOfBounds();
-        assembly {
-            let ptr := add(add(data, 32), offset)
-            for {
-                let i := 0
-            } lt(i, 8) {
-                i := add(i, 1)
-            } {
-                value := or(value, shl(mul(i, 8), shr(248, mload(add(ptr, i)))))
-            }
+        // Load the whole value at once, then reverse its byte order.
+        uint256 word;
+        assembly ("memory-safe") {
+            word := mload(add(add(data, 32), offset))
         }
+        value = uint64(toLittleEndian(uint64(word >> 192)));
     }
 }

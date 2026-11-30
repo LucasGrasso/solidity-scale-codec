@@ -4,6 +4,7 @@ pragma solidity ^0.8.28;
 import {LittleEndianU16} from "../../LittleEndian/LittleEndianU16.sol";
 import {LittleEndianU32} from "../../LittleEndian/LittleEndianU32.sol";
 import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
+import {BytesUtils} from "../../Utils/BytesUtils.sol";
 
 /// @title Compact
 /// @notice SCALE Compact encoding for space-efficient unsigned integer representation
@@ -11,7 +12,8 @@ import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
 ///      - 0b00: single-byte mode (0-63), 6 bits of data
 ///      - 0b01: two-byte mode (64-16383), 14 bits of data
 ///      - 0b10: four-byte mode (16384-1073741823), 30 bits of data
-///      - 0b11: big-integer mode (>1073741823), variable length up to 67 bytes
+///      - 0b11: big-integer mode (>1073741823), a header byte followed by up to 32 bytes.
+///        SCALE allows up to 67, but this library is limited to the `uint256` range.
 /// @dev Reference: https://docs.polkadot.com/polkadot-protocol/basics/data-encoding/#compact-general-integers
 library Compact {
     error InvalidCompactEncoding();
@@ -164,22 +166,22 @@ library Compact {
             );
     }
 
-    /// @dev Encodes values in the range [1073741824, 2^536−1] using "big-int" mode
+    /// @dev Encodes values in the range [1073741824, 2^256−1] using "big-int" mode
     ///      Header: ((bytesNeeded - 4) << 2) | 0b11
     function _encodeBigInt(uint256 value) private pure returns (bytes memory) {
         uint8 bytesNeeded = _bytesNeeded(value);
         uint8 header = ((bytesNeeded - 4) << 2) | MODE_BIG;
 
-        bytes memory result = new bytes(1 + bytesNeeded);
-        result[0] = bytes1(header);
-
-        uint256 v = value;
-        for (uint8 i = 0; i < bytesNeeded; ++i) {
-            result[1 + i] = bytes1(uint8(v & 0xFF));
-            v >>= 8;
-        }
-
-        return result;
+        // The unused high bytes of the little-endian word are zero, and are cut off.
+        return
+            BytesUtils.copy(
+                abi.encodePacked(
+                    header,
+                    LittleEndianU256.toLittleEndian(value)
+                ),
+                0,
+                1 + uint256(bytesNeeded)
+            );
     }
 
     /// @dev Calculate minimum bytes needed to represent value in big-int mode (excluding header)

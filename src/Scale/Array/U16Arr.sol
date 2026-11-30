@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U16} from "../Unsigned/U16.sol";
+import {LittleEndianU16} from "../../LittleEndian/LittleEndianU16.sol";
 
 /// @title Scale Codec for the `uint16[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint16[]` type.
@@ -10,15 +11,27 @@ import {U16} from "../Unsigned/U16.sol";
 library U16Arr {
     error InvalidU16ArrLength();
 
-    using U16 for uint16;
-
     /// @notice Encodes an `uint16[]` into SCALE format.
     /// @param arr The array of `uint16` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(uint16[] memory arr) internal pure returns (bytes memory) {
-        bytes memory result = Compact.encode(arr.length);
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * 2;
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
         for (uint256 i = 0; i < arr.length; ++i) {
-            result = bytes.concat(result, arr[i].encode());
+            bytes32 element = bytes32(U16.toLittleEndian(arr[i]));
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            pos += 2;
         }
         return result;
     }
@@ -62,8 +75,9 @@ library U16Arr {
         if (pos + (length * 2) > data.length) revert InvalidU16ArrLength();
 
         arr = new uint16[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U16.decodeAt(data, pos);
+            arr[i] = LittleEndianU16.fromLittleEndian(data, pos);
             pos += 2;
         }
 

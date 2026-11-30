@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {U32} from "../Unsigned/U32.sol";
+import {LittleEndianU32} from "../../LittleEndian/LittleEndianU32.sol";
 
 /// @title Scale Codec for the `uint32[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `uint32[]` type.
@@ -10,15 +11,27 @@ import {U32} from "../Unsigned/U32.sol";
 library U32Arr {
     error InvalidU32ArrLength();
 
-    using U32 for uint32;
-
     /// @notice Encodes an `uint32[]` into SCALE format.
     /// @param arr The array of `uint32` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(uint32[] memory arr) internal pure returns (bytes memory) {
-        bytes memory result = Compact.encode(arr.length);
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * 4;
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
         for (uint256 i = 0; i < arr.length; ++i) {
-            result = bytes.concat(result, arr[i].encode());
+            bytes32 element = bytes32(U32.toLittleEndian(arr[i]));
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            pos += 4;
         }
         return result;
     }
@@ -62,8 +75,9 @@ library U32Arr {
         if (pos + (length * 4) > data.length) revert InvalidU32ArrLength();
 
         arr = new uint32[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = U32.decodeAt(data, pos);
+            arr[i] = LittleEndianU32.fromLittleEndian(data, pos);
             pos += 4;
         }
 

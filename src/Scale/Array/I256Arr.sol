@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Compact} from "../Compact/Compact.sol";
 import {I256} from "../Signed/I256.sol";
+import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
 
 /// @title Scale Codec for the `int256[]` type.
 /// @notice SCALE-compliant encoder/decoder for the `int256[]` type.
@@ -10,15 +11,27 @@ import {I256} from "../Signed/I256.sol";
 library I256Arr {
     error InvalidI256ArrLength();
 
-    using I256 for int256;
-
     /// @notice Encodes an `int256[]` into SCALE format.
     /// @param arr The array of `int256` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(int256[] memory arr) internal pure returns (bytes memory) {
-        bytes memory result = Compact.encode(arr.length);
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * 32;
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
         for (uint256 i = 0; i < arr.length; ++i) {
-            result = bytes.concat(result, arr[i].encode());
+            bytes32 element = bytes32(I256.toLittleEndian(arr[i]));
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            pos += 32;
         }
         return result;
     }
@@ -62,8 +75,9 @@ library I256Arr {
         if (pos + (length * 32) > data.length) revert InvalidI256ArrLength();
 
         arr = new int256[](length);
+        // The bounds of the whole array are checked above.
         for (uint256 i = 0; i < length; ++i) {
-            arr[i] = I256.decodeAt(data, pos);
+            arr[i] = int256(LittleEndianU256.fromLittleEndian(data, pos));
             pos += 32;
         }
 

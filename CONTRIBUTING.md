@@ -5,11 +5,16 @@ Thank you for your interest in contributing! This document explains the workflow
 ## Getting Started
 
 1. Fork the repository and clone it locally.
-2. Install dependencies:
+2. Switch to the Node.js version in `.nvmrc`, which CI also uses. With [nvm](https://github.com/nvm-sh/nvm) or [nvm.fish](https://github.com/jorgebucaran/nvm.fish):
+   ```bash
+   nvm install
+   nvm use
+   ```
+3. Install dependencies:
    ```bash
    npm ci
    ```
-3. Run the tests to make sure everything works:
+4. Run the tests to make sure everything works:
    ```bash
    npm test
    ```
@@ -75,6 +80,18 @@ Fix encoding bug for negative int8 values.
 ```
 
 > PRs without a changeset will not be merged unless the change is purely non-functional (e.g. docs, CI, tests).
+
+---
+
+## Gas Benchmarks
+
+When changing encoding or decoding code, compare gas use before and after:
+
+```bash
+npx hardhat test solidity test/benchmarks/Gas.t.sol
+```
+
+Include small inputs in the comparison. Hand-written copies can cost more than the compiler's when there is little to copy.
 
 ---
 

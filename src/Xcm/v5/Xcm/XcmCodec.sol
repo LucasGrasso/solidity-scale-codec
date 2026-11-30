@@ -5,6 +5,7 @@ import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Instruction} from "../Instruction/Instruction.sol";
 import {InstructionCodec} from "../Instruction/InstructionCodec.sol";
 import {Xcm} from "./Xcm.sol";
+import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {MAX_INSTRUCTIONS_TO_DECODE} from "../Constants.sol";
 
 /// @title SCALE Codec for XCM v5 `Xcm`
@@ -15,10 +16,25 @@ library XcmCodec {
     error InvalidXcmLength();
     error TooManyInstructions(uint256 count);
 
+    /// @dev From this many instructions on, `encode` writes into a single preallocated buffer.
+    ///      Set from the gas benchmarks in `test/benchmarks/Gas.t.sol`.
+    uint256 private constant SINGLE_BUFFER_THRESHOLD = 32;
+
     /// @notice Encodes an `Xcm` into SCALE bytes.
     /// @param xcm The `Xcm` value to encode.
     /// @return SCALE-encoded byte sequence representing `xcm`.
     function encode(Xcm memory xcm) internal pure returns (bytes memory) {
+        if (xcm.instructions.length < SINGLE_BUFFER_THRESHOLD) {
+            return _encodeByAppending(xcm);
+        }
+        return _encodeIntoSingleBuffer(xcm);
+    }
+
+    /// @dev Copies the result so far for each instruction. The compiler's built-in copy is fast
+    ///      enough that this is the cheaper strategy for short programs.
+    function _encodeByAppending(
+        Xcm memory xcm
+    ) private pure returns (bytes memory) {
         bytes memory encoded = Compact.encode(xcm.instructions.length);
         for (uint256 i = 0; i < xcm.instructions.length; ++i) {
             encoded = abi.encodePacked(
@@ -27,6 +43,26 @@ library XcmCodec {
             );
         }
         return encoded;
+    }
+
+    /// @dev Sizes the result first, so that it is allocated and written only once.
+    function _encodeIntoSingleBuffer(
+        Xcm memory xcm
+    ) private pure returns (bytes memory) {
+        uint256 length = xcm.instructions.length;
+        bytes memory prefix = Compact.encode(length);
+        uint256 total = prefix.length;
+        for (uint256 i = 0; i < length; ++i) {
+            total += 1 + xcm.instructions[i].payload.length;
+        }
+        bytes memory result = new bytes(total);
+        uint256 pos = BytesUtils.write(result, 0, prefix);
+        for (uint256 i = 0; i < length; ++i) {
+            Instruction memory instruction = xcm.instructions[i];
+            result[pos] = bytes1(uint8(instruction.variant));
+            pos = BytesUtils.write(result, pos + 1, instruction.payload);
+        }
+        return result;
     }
 
     /// @notice Returns the number of bytes that an `Xcm` occupies when SCALE-encoded.
