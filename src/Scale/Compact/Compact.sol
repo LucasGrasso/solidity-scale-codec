@@ -12,7 +12,8 @@ import {BytesUtils} from "../../Utils/BytesUtils.sol";
 ///      - 0b00: single-byte mode (0-63), 6 bits of data
 ///      - 0b01: two-byte mode (64-16383), 14 bits of data
 ///      - 0b10: four-byte mode (16384-1073741823), 30 bits of data
-///      - 0b11: big-integer mode (>1073741823), variable length up to 67 bytes
+///      - 0b11: big-integer mode (>1073741823), a header byte followed by up to 32 bytes.
+///        SCALE allows up to 67, but this library is limited to the `uint256` range.
 /// @dev Reference: https://docs.polkadot.com/polkadot-protocol/basics/data-encoding/#compact-general-integers
 library Compact {
     error InvalidCompactEncoding();
@@ -165,7 +166,7 @@ library Compact {
             );
     }
 
-    /// @dev Encodes values in the range [1073741824, 2^536−1] using "big-int" mode
+    /// @dev Encodes values in the range [1073741824, 2^256−1] using "big-int" mode
     ///      Header: ((bytesNeeded - 4) << 2) | 0b11
     function _encodeBigInt(uint256 value) private pure returns (bytes memory) {
         uint8 bytesNeeded = _bytesNeeded(value);

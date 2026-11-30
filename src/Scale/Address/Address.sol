@@ -7,7 +7,7 @@ pragma solidity ^0.8.28;
 library Address {
     error InvalidAddressLength();
 
-    /// @notice Encodes an `address` into SCALE format (20-byte little-endian).
+    /// @notice Encodes an `address` into SCALE format (its 20 bytes in their original order, not reversed).
     /// @param value The `address` to encode.
     /// @return SCALE-encoded byte sequence.
     function encode(address value) internal pure returns (bytes memory) {

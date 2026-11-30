@@ -136,6 +136,8 @@ $$
 
 Note that ${m}$ denotes the length of the original integer being encoded and does not include the extra byte describing the length. The encoding can be used for integers up to: $$2^{(63+4)8} -1 = 2^{536} -1$$
 
+This library holds values in a `uint256`, so it encodes integers up to $2^{256} - 1$ and rejects encodings of larger ones.
+
 ### Sequence
 
 The **SCALE codec** for **sequence** ${S}$ such that:

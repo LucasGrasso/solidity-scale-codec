@@ -5,11 +5,16 @@ Thank you for your interest in contributing! This document explains the workflow
 ## Getting Started
 
 1. Fork the repository and clone it locally.
-2. Install dependencies:
+2. Switch to the Node.js version in `.nvmrc`, which CI also uses. With [nvm](https://github.com/nvm-sh/nvm) or [nvm.fish](https://github.com/jorgebucaran/nvm.fish):
+   ```bash
+   nvm install
+   nvm use
+   ```
+3. Install dependencies:
    ```bash
    npm ci
    ```
-3. Run the tests to make sure everything works:
+4. Run the tests to make sure everything works:
    ```bash
    npm test
    ```
