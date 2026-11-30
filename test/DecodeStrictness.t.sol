@@ -37,6 +37,11 @@ import {
 import {InstructionCodec} from "../src/Xcm/v5/Instruction/InstructionCodec.sol";
 import {AssetsCodec} from "../src/Xcm/v5/Assets/AssetsCodec.sol";
 import {Bytes} from "../src/Scale/Bytes/Bytes.sol";
+import {FungibilityCodec} from "../src/Xcm/v5/Fungibility/FungibilityCodec.sol";
+import {
+    Fungibility,
+    FungibilityVariant
+} from "../src/Xcm/v5/Fungibility/Fungibility.sol";
 import {MaybeErrorCodeCodec} from "../src/Xcm/v3/MaybeErrorCode/MaybeErrorCodeCodec.sol";
 import {
     MaybeErrorCode,
@@ -158,6 +163,20 @@ contract StrictnessWrapper {
     function asTruncatedError(bytes memory payload) external pure {
         MaybeErrorCodeCodec.asTruncatedError(
             MaybeErrorCode(MaybeErrorCodeVariant.TruncatedError, payload)
+        );
+    }
+
+    function fungibility(bytes memory data) external pure {
+        FungibilityCodec.decode(data);
+    }
+
+    function fungibilitySize(bytes memory data) external pure {
+        FungibilityCodec.encodedSizeAt(data, 0);
+    }
+
+    function asFungible(bytes memory payload) external pure {
+        FungibilityCodec.asFungible(
+            Fungibility(FungibilityVariant.Fungible, payload)
         );
     }
 
@@ -476,5 +495,44 @@ contract DecodeStrictnessTest is Test {
         wrapper.asError(payload);
         vm.expectRevert(expected);
         wrapper.asTruncatedError(payload);
+    }
+
+    // ============ Fungible amounts ============
+
+    function testSmallestFungibleAmount() public view {
+        wrapper.fungibility(hex"0004");
+        wrapper.fungibilitySize(hex"0004");
+        wrapper.asFungible(hex"04");
+    }
+
+    function testZeroFungibleAmountIsRejected() public {
+        bytes4 expected = FungibilityCodec.ZeroFungibleAmount.selector;
+        vm.expectRevert(expected);
+        wrapper.fungibility(hex"0000");
+        vm.expectRevert(expected);
+        wrapper.fungibilitySize(hex"0000");
+        vm.expectRevert(expected);
+        wrapper.asFungible(hex"00");
+    }
+
+    // The rule applies wherever an asset appears, for single and multiple asset lists.
+    function testZeroFungibleAmountIsRejectedInsideLargerValues() public {
+        bytes4 expected = FungibilityCodec.ZeroFungibleAmount.selector;
+        // One asset: parents 0, `Here`, Fungible(0)
+        vm.expectRevert(expected);
+        wrapper.assets(hex"0400000000");
+        vm.expectRevert(expected);
+        wrapper.assetsSize(hex"0400000000");
+        // The second of two assets
+        vm.expectRevert(expected);
+        wrapper.assetsSize(hex"080000000401000000");
+        // WithdrawAsset, alone and inside an XCM program
+        vm.expectRevert(expected);
+        wrapper.instruction(hex"000400000000");
+        vm.expectRevert(expected);
+        wrapper.xcm(hex"04000400000000");
+        // PayFees holds a bare asset
+        vm.expectRevert(expected);
+        wrapper.instruction(hex"3000000000");
     }
 }
