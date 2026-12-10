@@ -182,4 +182,10 @@ contract JunctionTest is Test {
         vm.expectRevert(Codec.InvalidJunctionPayload.selector);
         wrapper.makeGeneralKey(33, bytes32(0));
     }
+
+    function testDecodeRevertsOnParachainIdAboveU32() public {
+        // Parachain(2^32): compact big-integer mode, 5-byte payload.
+        vm.expectRevert();
+        wrapper.decode(hex"00070000000001");
+    }
 }

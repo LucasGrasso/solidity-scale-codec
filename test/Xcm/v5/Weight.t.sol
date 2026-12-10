@@ -57,4 +57,13 @@ contract WeightTest is Test {
         vm.expectRevert();
         wrapper.decode(hex"30");
     }
+
+    function testDecodeRevertsOnRefTimeAboveU64() public {
+        // refTime = 2^64: compact big-integer mode, 9-byte payload.
+        vm.expectRevert();
+        wrapper.decode(
+            hex"17000000000000000001"
+            hex"00"
+        );
+    }
 }

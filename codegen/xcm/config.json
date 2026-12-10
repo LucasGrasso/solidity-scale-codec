@@ -1,0 +1,127 @@
+{
+  "$comment": "Maps runtime metadata types to Solidity. Layout (fields, variants, compact, options) comes from the metadata; this file only adds what metadata lacks: names for unnamed fields, Solidity type overrides, value constraints and docs (the runtime is built without docs).",
+  "metadata": "metadata/asset-hub-polkadot.scale",
+  "types": {
+    "sp_weights::weight_v2::Weight": {
+      "name": "Weight",
+      "dir": "src/Xcm/v5/Weight",
+      "generate": true,
+      "constructor": "fromParts",
+      "docs": "Weight v2 used for measurement for an XCM execution",
+      "fields": {
+        "ref_time": {
+          "docs": "The computational time used to execute some logic based on reference hardware."
+        },
+        "proof_size": {
+          "docs": "The size of the proof needed to execute some logic."
+        }
+      }
+    },
+    "staging_xcm::v5::junction::Junction": {
+      "name": "Junction",
+      "dir": "src/Xcm/v5/Junction",
+      "generate": true,
+      "docs": "A single item in a path to describe the relative location of a consensus system. Each item assumes a pre-existing location as its context and is defined in terms of it.",
+      "variants": {
+        "Parachain": {
+          "docs": "An indexed parachain belonging to and operated by the context.",
+          "fields": {
+            "0": { "name": "parachainId", "docs": "The parachain identifier." }
+          }
+        },
+        "AccountId32": {
+          "docs": "A 32-byte identifier for an account of a specific network that is respected as a sovereign endpoint within the context.",
+          "fields": {
+            "network": {
+              "docs": "The `NetworkId` associated with the account."
+            },
+            "id": { "docs": "The 32-byte identifier for the account." }
+          }
+        },
+        "AccountIndex64": {
+          "docs": "An 8-byte index for an account of a specific network that is respected as a sovereign endpoint within the context. Generally used when the context is a Frame-based chain.",
+          "fields": {
+            "network": {
+              "docs": "The `NetworkId` associated with the account."
+            },
+            "index": { "docs": "The 8-byte index identifier for the account." }
+          }
+        },
+        "AccountKey20": {
+          "docs": "A 20-byte identifier for an account of a specific network that is respected as a sovereign endpoint within the context.",
+          "fields": {
+            "network": {
+              "docs": "The `NetworkId` associated with the account."
+            },
+            "key": {
+              "solidity": "address",
+              "docs": "The 20-byte key identifier for the account, represented as an `address` in Solidity."
+            }
+          }
+        },
+        "PalletInstance": {
+          "docs": "An instanced, indexed pallet that forms a constituent part of the context.",
+          "fields": {
+            "0": { "name": "instance", "docs": "The pallet instance index." }
+          }
+        },
+        "GeneralIndex": {
+          "docs": "A non-descript index within the context location. NOTE: Try to avoid using this and instead use a more specific item.",
+          "fields": {
+            "0": {
+              "name": "index",
+              "docs": "The general compact index within context."
+            }
+          }
+        },
+        "GeneralKey": {
+          "docs": "A nondescript array datum, 32 bytes, acting as a key within the context location. NOTE: Try to avoid using this and instead use a more specific item.",
+          "fields": {
+            "length": {
+              "min": 1,
+              "max": 32,
+              "docs": "The number of meaningful bytes in `key`, between 1 and 32 inclusive."
+            },
+            "data": {
+              "name": "key",
+              "docs": "The byte array acting as a key within the context location."
+            }
+          }
+        },
+        "OnlyChild": {
+          "docs": "The unambiguous child. Not currently used except as a fallback when deriving context."
+        },
+        "Plurality": {
+          "docs": "A pluralistic body existing within consensus.",
+          "fields": {
+            "id": { "docs": "The identifier for the body of the plurality." },
+            "part": {
+              "docs": "The part of the body that is relevant for this junction."
+            }
+          }
+        },
+        "GlobalConsensus": {
+          "docs": "A global network capable of externalizing its own consensus. This is not generally meaningful outside of the universal level.",
+          "fields": {
+            "0": {
+              "name": "network",
+              "docs": "The `NetworkId` of the global consensus."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::junction::NetworkId": {
+      "name": "NetworkId",
+      "dir": "src/Xcm/v5/NetworkId"
+    },
+    "xcm::v3::junction::BodyId": {
+      "name": "BodyId",
+      "dir": "src/Xcm/v5/BodyId"
+    },
+    "xcm::v3::junction::BodyPart": {
+      "name": "BodyPart",
+      "dir": "src/Xcm/v5/BodyPart"
+    }
+  }
+}
