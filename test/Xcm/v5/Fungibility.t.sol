@@ -72,6 +72,16 @@ contract FungibilityTest is Test {
         wrapper.decode(hex"ff");
     }
 
+    // 2^128 as a 17-byte compact: one more than polkadot-sdk's `u128` amount can hold.
+    function testDecodeRevertsOnAmountAboveU128() public {
+        vm.expectRevert();
+        wrapper.decode(
+            hex"00"
+            hex"37"
+            hex"0000000000000000000000000000000001"
+        );
+    }
+
     function testDecodeRevertsOnTruncatedNonFungiblePayload() public {
         vm.expectRevert();
         wrapper.decode(hex"01");

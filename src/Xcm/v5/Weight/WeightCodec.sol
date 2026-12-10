@@ -14,7 +14,6 @@ import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 /// @dev SCALE reference: https://docs.polkadot.com/polkadot-protocol/basics/data-encoding
 library WeightCodec {
     error InvalidWeightLength();
-    error InvalidWeightPayload();
 
     /// @notice Encodes a `Weight` into SCALE format.
     /// @param weight The `Weight` to encode.
@@ -35,7 +34,6 @@ library WeightCodec {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256) {
-        if (!(offset < data.length)) revert InvalidWeightLength();
         uint256 cursor = offset;
         {
             (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
@@ -47,7 +45,7 @@ library WeightCodec {
             UnsignedUtils.toU64(v);
             cursor += n;
         }
-        if (cursor > data.length) revert InvalidWeightLength();
+
         return cursor - offset;
     }
 

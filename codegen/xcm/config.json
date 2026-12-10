@@ -1,19 +1,1348 @@
 {
   "$comment": "Maps runtime metadata types to Solidity. Layout (fields, variants, compact, options) comes from the metadata; this file only adds what metadata lacks: names for unnamed fields, Solidity type overrides, value constraints and docs (the runtime is built without docs).",
   "metadata": "metadata/asset-hub-polkadot.scale",
+  "constants": {
+    "MAX_ITEMS_IN_ASSETS": {
+      "name": "MAX_ITEMS_IN_ASSETS",
+      "type": "uint64",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum number of items in an `Assets` value."
+    },
+    "MaxPalletsInfo": {
+      "name": "MAX_PALLETS_INFO",
+      "type": "uint32",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum number of entries in a `PalletsInfo` response."
+    },
+    "MaxAssetTransferFilters": {
+      "name": "MAX_ASSET_TRANSFER_FILTERS",
+      "type": "uint32",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum number of entries in `InitiateTransfer.assets`."
+    },
+    "MaxPalletNameLen": {
+      "name": "MAX_PALLET_NAME_LEN",
+      "type": "uint32",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum length of a pallet name in bytes."
+    },
+    "HintNumVariants": {
+      "name": "HINT_NUM_VARIANTS",
+      "type": "uint32",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum number of hints in a `SetHints` instruction: the number of `Hint` variants."
+    },
+    "MAX_XCM_DECODE_DEPTH": {
+      "name": "MAX_XCM_DECODE_DEPTH",
+      "type": "uint32",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum nesting level of XCM programs when decoding; the outermost program is level 1."
+    },
+    "MAX_INSTRUCTIONS_TO_DECODE": {
+      "name": "MAX_INSTRUCTIONS_TO_DECODE",
+      "type": "uint32",
+      "file": "src/Xcm/v5/Constants.sol",
+      "docs": "Maximum number of instructions in an XCM program when decoding, including all nested programs."
+    },
+    "MaxDispatchErrorLen": {
+      "name": "MAX_DISPATCH_ERROR_LEN",
+      "type": "uint32",
+      "file": "src/Xcm/v3/Constants.sol",
+      "docs": "Maximum length of the error in a `MaybeErrorCode`."
+    }
+  },
+  "userTypes": {
+    "QueryId": {
+      "file": "src/Xcm/v5/Types/QueryId.sol",
+      "underlying": "uint64"
+    }
+  },
   "types": {
-    "sp_weights::weight_v2::Weight": {
-      "name": "Weight",
-      "dir": "src/Xcm/v5/Weight",
+    "staging_xcm::v5::Xcm": {
+      "name": "Xcm",
+      "dir": "src/Xcm/v5/Xcm",
       "generate": true,
-      "constructor": "fromParts",
-      "docs": "Weight v2 used for measurement for an XCM execution",
+      "docs": "Cross-Consensus Message: an ordered list of XCM v5 instructions. @dev Solidity representation of Rust `Xcm<Call>(Vec<Instruction<Call>>)`. In this package, the `Call` generic is represented as pre-encoded bytes inside `Instruction` payloads.",
       "fields": {
-        "ref_time": {
-          "docs": "The computational time used to execute some logic based on reference hardware."
+        "0": {
+          "name": "instructions",
+          "docs": "Ordered instructions that compose the XCM program."
+        }
+      }
+    },
+    "staging_xcm::v5::Instruction": {
+      "name": "Instruction",
+      "dir": "src/Xcm/v5/Instruction",
+      "generate": true,
+      "variants": {
+        "WithdrawAsset": {
+          "docs": "Withdraw asset(s) from the ownership of `origin` and place them into the Holding Register.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "The asset(s) to be withdrawn into holding."
+            }
+          }
         },
-        "proof_size": {
-          "docs": "The size of the proof needed to execute some logic."
+        "ReserveAssetDeposited": {
+          "docs": "Asset(s) have been received into the ownership of this system on the `origin` system and equivalent derivatives should be placed into the Holding Register.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "The asset(s) that are minted into holding."
+            }
+          }
+        },
+        "ReceiveTeleportedAsset": {
+          "docs": "Asset(s) have been destroyed on the `origin` system and equivalent assets should be created and placed into the Holding Register.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "The asset(s) minted into the Holding Register."
+            }
+          }
+        },
+        "QueryResponse": {
+          "docs": "Respond with information that the local system is expecting.",
+          "fields": {
+            "query_id": {
+              "docs": "The identifier of the query that resulted in this response."
+            },
+            "response": {
+              "docs": "The message content."
+            },
+            "max_weight": {
+              "docs": "The maximum weight that handling this response should take."
+            },
+            "querier": {
+              "docs": "The location responsible for initiating the response, when present."
+            }
+          }
+        },
+        "TransferAsset": {
+          "docs": "Withdraw asset(s) from the ownership of `origin` and place equivalent assets under the ownership of `beneficiary`.",
+          "fields": {
+            "assets": {
+              "docs": "The asset(s) to be withdrawn."
+            },
+            "beneficiary": {
+              "docs": "The new owner for the assets."
+            }
+          }
+        },
+        "TransferReserveAsset": {
+          "docs": "Withdraw asset(s) from the ownership of `origin` and place equivalent assets under the ownership of `dest` within this consensus system.",
+          "fields": {
+            "assets": {
+              "docs": "The asset(s) to be withdrawn."
+            },
+            "dest": {
+              "docs": "The location whose sovereign account will own the assets."
+            },
+            "xcm": {
+              "docs": "Instructions that follow `ReserveAssetDeposited`. SCALE-encoded Xcm<()>."
+            }
+          }
+        },
+        "Transact": {
+          "docs": "Apply the encoded transaction `call`, whose dispatch-origin should be `origin` as expressed by the kind of origin `origin_kind`.",
+          "fields": {
+            "origin_kind": {
+              "docs": "The means of expressing message origin as dispatch origin."
+            },
+            "fallback_max_weight": {
+              "docs": "Compatibility fallback weight, corresponding to v4 `require_weight_at_most`."
+            },
+            "call": {
+              "docs": "The raw encoded call bytes (`DoubleEncoded<Call>.encoded`, equivalent to Rust `Vec<u8>`). The `Transact` factory SCALE-encodes this as `Vec<u8>` (Compact length + bytes)."
+            }
+          }
+        },
+        "HrmpNewChannelOpenRequest": {
+          "docs": "A message to notify about a new incoming HRMP channel.",
+          "fields": {
+            "sender": {
+              "docs": "The sender in the to-be-opened channel."
+            },
+            "max_message_size": {
+              "docs": "The maximum size of a message proposed by the sender."
+            },
+            "max_capacity": {
+              "docs": "The maximum number of messages that can be queued in the channel."
+            }
+          }
+        },
+        "HrmpChannelAccepted": {
+          "docs": "A message to notify about that a previously sent open channel request has been accepted by the recipient.",
+          "fields": {
+            "recipient": {
+              "docs": "The recipient whose open-channel request was accepted."
+            }
+          }
+        },
+        "HrmpChannelClosing": {
+          "docs": "A message to notify that the other party in an open channel decided to close it.",
+          "fields": {
+            "initiator": {
+              "docs": "The party initiating the channel closure."
+            },
+            "sender": {
+              "docs": "The channel sender."
+            },
+            "recipient": {
+              "docs": "The channel recipient."
+            }
+          }
+        },
+        "ClearOrigin": {
+          "docs": "Clear the origin."
+        },
+        "DescendOrigin": {
+          "docs": "Mutate the origin to some interior location.",
+          "fields": {
+            "0": {
+              "name": "interior",
+              "docs": "Interior location to descend origin into."
+            }
+          }
+        },
+        "ReportError": {
+          "docs": "Immediately report the contents of the Error Register to the given destination via XCM.",
+          "fields": {
+            "0": {
+              "name": "responseInfo",
+              "docs": "Information for constructing and sending the query response."
+            }
+          }
+        },
+        "DepositAsset": {
+          "docs": "Remove the asset(s) from the Holding Register and place equivalent assets under the ownership of `beneficiary`.",
+          "fields": {
+            "assets": {
+              "docs": "Asset filter selecting assets removed from holding."
+            },
+            "beneficiary": {
+              "docs": "The new owner for the assets."
+            }
+          }
+        },
+        "DepositReserveAsset": {
+          "docs": "Remove the asset(s) from the Holding Register and place equivalent assets under the ownership of `dest`, then send a `ReserveAssetDeposited` onward message.",
+          "fields": {
+            "assets": {
+              "docs": "Asset filter selecting assets removed from holding."
+            },
+            "dest": {
+              "docs": "The location whose sovereign account will own the assets."
+            },
+            "xcm": {
+              "docs": "Orders that follow `ReserveAssetDeposited`. SCALE-encoded Xcm<()>."
+            }
+          }
+        },
+        "ExchangeAsset": {
+          "docs": "Remove the asset(s) from the Holding Register and replace them with alternative assets.",
+          "fields": {
+            "give": {
+              "docs": "Maximum assets to remove from holding."
+            },
+            "want": {
+              "docs": "Minimum assets expected in exchange."
+            },
+            "maximal": {
+              "docs": "If true, prefer maximal exchange up to `give`; otherwise minimal exchange satisfying `want`."
+            }
+          }
+        },
+        "InitiateReserveWithdraw": {
+          "docs": "Remove the asset(s) from holding and send a `WithdrawAsset` XCM message to a reserve location.",
+          "fields": {
+            "assets": {
+              "docs": "Asset filter selecting assets removed from holding."
+            },
+            "reserve": {
+              "docs": "Reserve location for all selected assets."
+            },
+            "xcm": {
+              "docs": "Instructions to execute once withdrawn on reserve. SCALE-encoded Xcm<()>."
+            }
+          }
+        },
+        "InitiateTeleport": {
+          "docs": "Remove the asset(s) from holding and send a `ReceiveTeleportedAsset` XCM message to a `dest` location.",
+          "fields": {
+            "assets": {
+              "docs": "Asset filter selecting assets removed from holding."
+            },
+            "dest": {
+              "docs": "Destination location that accepts teleports from this origin."
+            },
+            "xcm": {
+              "docs": "Instructions to execute on destination. SCALE-encoded Xcm<()>."
+            }
+          }
+        },
+        "ReportHolding": {
+          "docs": "Report to a given destination the contents of the Holding Register.",
+          "fields": {
+            "response_info": {
+              "docs": "Information for constructing and sending the query response."
+            },
+            "assets": {
+              "docs": "Filter over holdings to be reported."
+            }
+          }
+        },
+        "BuyExecution": {
+          "docs": "Pay for the execution of some XCM with up to `weight` picoseconds of execution time, paying with up to `fees` from the Holding Register.",
+          "fields": {
+            "fees": {
+              "docs": "The asset(s) used to pay fees."
+            },
+            "weight_limit": {
+              "docs": "The maximum amount of weight to purchase."
+            }
+          }
+        },
+        "RefundSurplus": {
+          "docs": "Refund any surplus weight previously bought with `BuyExecution`."
+        },
+        "SetErrorHandler": {
+          "docs": "Set the Error Handler Register to code that should be called in the case of an error.",
+          "fields": {
+            "0": {
+              "name": "xcm",
+              "docs": "Error handler code. SCALE-encoded Xcm<Call>."
+            }
+          }
+        },
+        "SetAppendix": {
+          "docs": "Set the Appendix Register to code that should be called after execution (including error handler) is finished.",
+          "fields": {
+            "0": {
+              "name": "xcm",
+              "docs": "Appendix code executed after program completion. SCALE-encoded Xcm<Call>."
+            }
+          }
+        },
+        "ClearError": {
+          "docs": "Clear the Error Register."
+        },
+        "ClaimAsset": {
+          "docs": "Create some assets which are being held on behalf of the origin.",
+          "fields": {
+            "assets": {
+              "docs": "Assets to claim; must exactly match claimable assets for ticket origin."
+            },
+            "ticket": {
+              "docs": "Ticket identifier used to locate the claimable asset."
+            }
+          }
+        },
+        "Trap": {
+          "docs": "Always throws an error of type `Trap`.",
+          "fields": {
+            "0": {
+              "name": "code",
+              "docs": "Trap code used as the inner value of the `Trap` error."
+            }
+          }
+        },
+        "SubscribeVersion": {
+          "docs": "Ask the destination system to respond with the most recent version of XCM that they support.",
+          "fields": {
+            "query_id": {
+              "docs": "Query identifier replicated into the response message."
+            },
+            "max_response_weight": {
+              "docs": "Maximum weight allowed for the responding `QueryResponse` execution."
+            }
+          }
+        },
+        "UnsubscribeVersion": {
+          "docs": "Cancel the effect of a previous `SubscribeVersion` instruction."
+        },
+        "BurnAsset": {
+          "docs": "Reduce Holding by up to the given assets.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "Assets to burn from holding up to the provided amount."
+            }
+          }
+        },
+        "ExpectAsset": {
+          "docs": "Throw an error if Holding does not contain at least the given assets.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "Assets that must be present in holding."
+            }
+          }
+        },
+        "ExpectOrigin": {
+          "docs": "Ensure that the Origin Register equals some given value and throw an error if not.",
+          "fields": {
+            "0": {
+              "name": "origin",
+              "docs": "Expected origin location when `hasOrigin` is true."
+            }
+          }
+        },
+        "ExpectError": {
+          "docs": "Ensure that the Error Register equals some given value and throw an error if not.",
+          "fields": {
+            "0": {
+              "name": "error",
+              "hasName": "hasError",
+              "tuple": ["index", "err"],
+              "docs": "Expected instruction index when `hasError` is true."
+            }
+          }
+        },
+        "ExpectTransactStatus": {
+          "docs": "Ensure that the Transact Status Register equals some given value and throw an error if not.",
+          "fields": {
+            "0": {
+              "name": "transactStatus",
+              "docs": "Expected transact status register value."
+            }
+          }
+        },
+        "QueryPallet": {
+          "docs": "Query the existence of a particular pallet type.",
+          "fields": {
+            "module_name": {
+              "docs": "Pallet module name to query."
+            },
+            "response_info": {
+              "docs": "Information for constructing and sending the query response."
+            }
+          }
+        },
+        "ExpectPallet": {
+          "docs": "Ensure that a particular pallet with a particular version exists.",
+          "fields": {
+            "index": {
+              "docs": "Expected pallet index."
+            },
+            "name": {
+              "docs": "Expected pallet name."
+            },
+            "module_name": {
+              "docs": "Expected pallet module name."
+            },
+            "crate_major": {
+              "docs": "Expected crate major version."
+            },
+            "min_crate_minor": {
+              "docs": "Minimum acceptable crate minor version."
+            }
+          }
+        },
+        "ReportTransactStatus": {
+          "docs": "Send a `QueryResponse` message containing the value of the Transact Status Register to some destination.",
+          "fields": {
+            "0": {
+              "name": "responseInfo",
+              "docs": "Information for constructing and sending the query response."
+            }
+          }
+        },
+        "ClearTransactStatus": {
+          "docs": "Set the Transact Status Register to its default, cleared, value."
+        },
+        "UniversalOrigin": {
+          "docs": "Set the Origin Register to be some child of the Universal Ancestor.",
+          "fields": {
+            "0": {
+              "name": "junction",
+              "docs": "Child junction of the Universal Ancestor to set as origin."
+            }
+          }
+        },
+        "ExportMessage": {
+          "docs": "Send a message on to Non-Local Consensus system.",
+          "fields": {
+            "network": {
+              "docs": "Remote consensus system to export to."
+            },
+            "destination": {
+              "docs": "Destination interior location relative to the remote consensus system."
+            },
+            "xcm": {
+              "docs": "Message to export. SCALE-encoded Xcm<()>."
+            }
+          }
+        },
+        "LockAsset": {
+          "docs": "Lock the locally held asset and prevent further transfer or withdrawal.",
+          "fields": {
+            "asset": {
+              "docs": "Asset to lock."
+            },
+            "unlocker": {
+              "docs": "Origin required to unlock via a corresponding `UnlockAsset`."
+            }
+          }
+        },
+        "UnlockAsset": {
+          "docs": "Remove the lock over `asset` on this chain and allow the asset to be transferred.",
+          "fields": {
+            "asset": {
+              "docs": "Asset to unlock."
+            },
+            "target": {
+              "docs": "Asset owner on the local chain."
+            }
+          }
+        },
+        "NoteUnlockable": {
+          "docs": "Asset has been locked on the `origin` system and may not be transferred.",
+          "fields": {
+            "asset": {
+              "docs": "Asset that is now unlockable from this origin."
+            },
+            "owner": {
+              "docs": "Owner of the asset on the chain where it was locked."
+            }
+          }
+        },
+        "RequestUnlock": {
+          "docs": "Send an `UnlockAsset` instruction to the `locker` for the given `asset`.",
+          "fields": {
+            "asset": {
+              "docs": "Asset requested for unlock."
+            },
+            "locker": {
+              "docs": "Location of the locker from prior `NoteUnlockable`."
+            }
+          }
+        },
+        "SetFeesMode": {
+          "docs": "Sets the Fees Mode Register.",
+          "fields": {
+            "jit_withdraw": {
+              "docs": "If true, fees are withdrawn just-in-time for instructions."
+            }
+          }
+        },
+        "SetTopic": {
+          "docs": "Set the Topic Register.",
+          "fields": {
+            "0": {
+              "name": "topic",
+              "docs": "32-byte topic identifier."
+            }
+          }
+        },
+        "ClearTopic": {
+          "docs": "Clear the Topic Register."
+        },
+        "AliasOrigin": {
+          "docs": "Alter the current Origin to another given origin.",
+          "fields": {
+            "0": {
+              "name": "location",
+              "docs": "New origin to alias to."
+            }
+          }
+        },
+        "UnpaidExecution": {
+          "docs": "A directive to indicate that the origin expects free execution of the message.",
+          "fields": {
+            "weight_limit": {
+              "docs": "Free-execution weight limit."
+            },
+            "check_origin": {
+              "docs": "Expected origin when `hasCheckOrigin` is true."
+            }
+          }
+        },
+        "PayFees": {
+          "docs": "Takes an asset, uses it to pay for execution and puts the rest in the fees register. Successor to `BuyExecution`.",
+          "fields": {
+            "asset": {
+              "docs": "Asset used to pay execution fees."
+            }
+          }
+        },
+        "InitiateTransfer": {
+          "docs": "Initiates cross-chain transfer of assets in the holding register using specified asset transfer filters.",
+          "fields": {
+            "destination": {
+              "docs": "Location of the program next hop."
+            },
+            "remote_fees": {
+              "docs": "Whether `remoteFees` is provided.nsfer filter used first on remote side."
+            },
+            "preserve_origin": {
+              "docs": "Whether to preserve origin (`AliasOrigin`) instead of clearing it."
+            },
+            "assets": {
+              "docs": "Transfer filters matched against holding assets for this leg."
+            },
+            "remote_xcm": {
+              "docs": "Custom instructions to run on destination. SCALE-encoded Xcm<()>."
+            }
+          }
+        },
+        "ExecuteWithOrigin": {
+          "docs": "Executes inner `xcm` with origin set to the provided `descendant_origin`, then restores the original origin.",
+          "fields": {
+            "descendant_origin": {
+              "docs": "Optional descendant origin for executing inner XCM."
+            },
+            "xcm": {
+              "docs": "Inner instructions executed under the derived origin. SCALE-encoded Xcm<Call>."
+            }
+          }
+        },
+        "SetHints": {
+          "docs": "Set hints for XCM execution, changing the behaviour of the XCM program.",
+          "fields": {
+            "hints": {
+              "docs": "A bounded vector of execution hints."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::junction::NetworkId": {
+      "name": "NetworkId",
+      "dir": "src/Xcm/v5/NetworkId",
+      "generate": true,
+      "variants": {
+        "ByGenesis": {
+          "docs": "Network specified by the first 32 bytes of its genesis block.",
+          "fields": {
+            "0": {
+              "name": "genesisHash",
+              "docs": "The 32-byte genesis block hash."
+            }
+          }
+        },
+        "ByFork": {
+          "docs": "Network defined by the first 32-bytes of the hash and number of some block it contains.",
+          "fields": {
+            "block_number": {
+              "docs": "The block number of the block."
+            },
+            "block_hash": {
+              "docs": "The hash of the block."
+            }
+          },
+          "helper": "asFork"
+        },
+        "Polkadot": {
+          "docs": "The Polkadot Relay Chain."
+        },
+        "Kusama": {
+          "docs": "The Kusama Relay Chain."
+        },
+        "Ethereum": {
+          "docs": "An Ethereum-based network, identified by its chain ID.",
+          "fields": {
+            "chain_id": {
+              "docs": "The chain ID of an Ethereum network."
+            }
+          }
+        },
+        "BitcoinCore": {
+          "docs": "The Bitcoin network."
+        },
+        "BitcoinCash": {
+          "docs": "The Bitcoin Cash network."
+        },
+        "PolkadotBulletin": {
+          "docs": "The Polkadot Bulletin Chain."
+        }
+      }
+    },
+    "xcm::v3::junction::BodyId": {
+      "name": "BodyId",
+      "dir": "src/Xcm/v5/BodyId",
+      "generate": true,
+      "variants": {
+        "Unit": {
+          "docs": "The only body in its context."
+        },
+        "Moniker": {
+          "docs": "A named body.",
+          "fields": {
+            "0": {
+              "name": "name",
+              "docs": "The 4-byte name of the moniker body."
+            }
+          }
+        },
+        "Index": {
+          "docs": "An indexed body.",
+          "params": "BodyIndexParams",
+          "fields": {
+            "0": {
+              "name": "index",
+              "docs": "The index of the body."
+            }
+          }
+        },
+        "Executive": {
+          "docs": "The unambiguous executive body (for Polkadot, this would be the Polkadot council)."
+        },
+        "Technical": {
+          "docs": "The unambiguous technical body (for Polkadot, this would be the Technical Committee)."
+        },
+        "Legislative": {
+          "docs": "The unambiguous legislative body (for Polkadot, this could be considered the opinion of a majority of lock-voters)."
+        },
+        "Judicial": {
+          "docs": "The unambiguous judicial body (this doesn\u2019t exist on Polkadot, but if it were to get a \u201cgrand oracle\u201d, it may be considered as that)."
+        },
+        "Defense": {
+          "docs": "The unambiguous defense body (for Polkadot, an opinion on the topic given via a public referendum on the `staking_admin` track)."
+        },
+        "Administration": {
+          "docs": "The unambiguous administration body (for Polkadot, an opinion on the topic given via a public referendum on the `general_admin` track)."
+        },
+        "Treasury": {
+          "docs": "The unambiguous treasury body (for Polkadot, an opinion on the topic given via a public referendum on the `treasurer` track)."
+        }
+      }
+    },
+    "xcm::v3::junction::BodyPart": {
+      "name": "BodyPart",
+      "dir": "src/Xcm/v5/BodyPart",
+      "generate": true,
+      "variants": {
+        "Voice": {
+          "docs": "The body's declaration, under whatever means it decides."
+        },
+        "Members": {
+          "docs": "A given number of members of the body.",
+          "fields": {
+            "count": {
+              "docs": "The number of members in the body part."
+            }
+          }
+        },
+        "Fraction": {
+          "docs": "A given number of members of the body, out of some larger caucus.",
+          "fields": {
+            "nom": {
+              "name": "nominator",
+              "docs": "The nominator of the fraction."
+            },
+            "denom": {
+              "name": "denominator",
+              "docs": "The denominator of the fraction."
+            }
+          }
+        },
+        "AtLeastProportion": {
+          "docs": "No less than the given proportion of members of the body.",
+          "fields": {
+            "nom": {
+              "name": "nominator",
+              "docs": "The nominator of the fraction."
+            },
+            "denom": {
+              "name": "denominator",
+              "docs": "The denominator of the fraction."
+            }
+          }
+        },
+        "MoreThanProportion": {
+          "docs": "More than the given proportion of members of the body.",
+          "fields": {
+            "nom": {
+              "name": "nominator",
+              "docs": "The nominator of the fraction."
+            },
+            "denom": {
+              "name": "denominator",
+              "docs": "The denominator of the fraction."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::junctions::Junctions": {
+      "name": "Junctions",
+      "dir": "src/Xcm/v5/Junctions",
+      "generate": true,
+      "variants": {
+        "Here": {},
+        "X1": {},
+        "X2": {},
+        "X3": {},
+        "X4": {},
+        "X5": {},
+        "X6": {},
+        "X7": {},
+        "X8": {}
+      }
+    },
+    "staging_xcm::v5::location::Location": {
+      "name": "Location",
+      "dir": "src/Xcm/v5/Location",
+      "generate": true,
+      "docs": "A relative path between state-bearing consensus systems.",
+      "fields": {
+        "parents": {
+          "docs": "The number of parent junctions at the beginning of this Location."
+        },
+        "interior": {
+          "docs": "The interior (i.e. non-parent) junctions that this Location contains. See `Junctions` struct for details."
+        }
+      }
+    },
+    "staging_xcm::v5::asset::AssetId": {
+      "name": "AssetId",
+      "dir": "src/Xcm/v5/AssetId",
+      "generate": true,
+      "docs": "Location to identify an asset.",
+      "fields": {
+        "0": {
+          "name": "location",
+          "docs": "The location of the asset."
+        }
+      }
+    },
+    "staging_xcm::v5::asset::AssetInstance": {
+      "name": "AssetInstance",
+      "dir": "src/Xcm/v5/AssetInstance",
+      "generate": true,
+      "variants": {
+        "Undefined": {
+          "docs": "Used if the non-fungible asset class has only one instance."
+        },
+        "Index": {
+          "docs": "A compact index up to 2^128 - 1.",
+          "fields": {
+            "0": {
+              "name": "index",
+              "docs": "The compact index value."
+            }
+          }
+        },
+        "Array4": {
+          "docs": "A 4-byte fixed-length datum.",
+          "fields": {
+            "0": {
+              "name": "data",
+              "docs": "The 4-byte fixed data."
+            }
+          }
+        },
+        "Array8": {
+          "docs": "An 8-byte fixed-length datum.",
+          "fields": {
+            "0": {
+              "name": "data",
+              "docs": "The 8-byte fixed data."
+            }
+          }
+        },
+        "Array16": {
+          "docs": "A 16-byte fixed-length datum.",
+          "fields": {
+            "0": {
+              "name": "data",
+              "docs": "The 16-byte fixed data."
+            }
+          }
+        },
+        "Array32": {
+          "docs": "A 32-byte fixed-length datum.",
+          "fields": {
+            "0": {
+              "name": "data",
+              "docs": "The 32-byte fixed data."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::asset::Fungibility": {
+      "name": "Fungibility",
+      "dir": "src/Xcm/v5/Fungibility",
+      "generate": true,
+      "variants": {
+        "Fungible": {
+          "docs": "A fungible asset; we record a number of units, as a `uint128` in the inner item.",
+          "fields": {
+            "0": {
+              "name": "amount",
+              "docs": "The number of units of the fungible asset."
+            }
+          }
+        },
+        "NonFungible": {
+          "docs": "A non-fungible asset. We record the instance identifier in the inner item. Only one asset of each instance identifier may ever be in existence at once.",
+          "fields": {
+            "0": {
+              "name": "instance",
+              "docs": "The specific non-fungible asset instance."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::asset::Asset": {
+      "name": "Asset",
+      "dir": "src/Xcm/v5/Asset",
+      "generate": true,
+      "docs": "Either an amount of a single fungible asset, or a single well-identified non-fungible asset.",
+      "fields": {
+        "id": {
+          "docs": "The overall asset identity (aka class, in the case of a non-fungible)."
+        },
+        "fun": {
+          "name": "fungibility"
+        }
+      }
+    },
+    "staging_xcm::v5::asset::Assets": {
+      "name": "Assets",
+      "dir": "src/Xcm/v5/Assets",
+      "generate": true,
+      "docs": "An array of Assets. @dev There are a number of invariants which the construction and mutation functions must ensure are maintained: - It may contain no items of duplicate asset class. - All items must be ordered. - The number of items should grow no larger than `MAX_ITEMS_IN_ASSETS`.",
+      "fields": {
+        "0": {
+          "name": "items",
+          "docs": "The items of the array."
+        }
+      }
+    },
+    "xcm::v5::traits::Error": {
+      "name": "XcmError",
+      "dir": "src/Xcm/v5/XcmError",
+      "generate": true,
+      "variants": {
+        "Overflow": {
+          "docs": "An arithmetic overflow happened."
+        },
+        "Unimplemented": {
+          "docs": "The instruction is intentionally unsupported."
+        },
+        "UntrustedReserveLocation": {
+          "docs": "Origin Register does not contain a valid value for a reserve transfer notification."
+        },
+        "UntrustedTeleportLocation": {
+          "docs": "Origin Register does not contain a valid value for a teleport notification."
+        },
+        "LocationFull": {
+          "docs": "`MultiLocation` value too large to descend further."
+        },
+        "LocationNotInvertible": {
+          "docs": "`MultiLocation` value ascends more parents than known ancestors of local location."
+        },
+        "BadOrigin": {
+          "docs": "The Origin Register does not contain a valid value for the instruction."
+        },
+        "InvalidLocation": {
+          "docs": "The location parameter is not a valid value for the instruction."
+        },
+        "AssetNotFound": {
+          "docs": "The given asset is not handled."
+        },
+        "FailedToTransactAsset": {
+          "docs": "An asset transaction failed, typically due to type conversions. NOTE: The string field is #[codec(skip)] and not serialized."
+        },
+        "NotWithdrawable": {
+          "docs": "An asset cannot be withdrawn, potentially due to lack of ownership, availability or rights."
+        },
+        "LocationCannotHold": {
+          "docs": "An asset cannot be deposited under the ownership of a particular location."
+        },
+        "ExceedsMaxMessageSize": {
+          "docs": "Attempt to send a message greater than the maximum supported by the transport protocol."
+        },
+        "DestinationUnsupported": {
+          "docs": "The given message cannot be translated into a format supported by the destination."
+        },
+        "Transport": {
+          "docs": "Destination is routable, but there is some issue with the transport mechanism. NOTE: The string field is #[codec(skip)] and not serialized."
+        },
+        "Unroutable": {
+          "docs": "Destination is known to be unroutable."
+        },
+        "UnknownClaim": {
+          "docs": "Used by `ClaimAsset` when the given claim could not be recognized/found."
+        },
+        "FailedToDecode": {
+          "docs": "Used by `Transact` when the functor cannot be decoded."
+        },
+        "MaxWeightInvalid": {
+          "docs": "Used by `Transact` to indicate that the given weight limit could be breached by the functor."
+        },
+        "NotHoldingFees": {
+          "docs": "Used by `BuyExecution` when the Holding Register does not contain payable fees."
+        },
+        "TooExpensive": {
+          "docs": "Used by `BuyExecution` when the fees declared to purchase weight are insufficient."
+        },
+        "Trap": {
+          "docs": "Used by the `Trap` instruction to force an error intentionally.",
+          "params": "TrapErrorParams",
+          "fields": {
+            "0": {
+              "name": "code",
+              "docs": "The trap code."
+            }
+          }
+        },
+        "ExpectationFalse": {
+          "docs": "Used by `ExpectAsset`, `ExpectError` and `ExpectOrigin` when the expectation was not true."
+        },
+        "PalletNotFound": {
+          "docs": "The provided pallet index was not found."
+        },
+        "NameMismatch": {
+          "docs": "The given pallet's name is different to that expected."
+        },
+        "VersionIncompatible": {
+          "docs": "The given pallet's version has an incompatible version to that expected."
+        },
+        "HoldingWouldOverflow": {
+          "docs": "The given operation would lead to an overflow of the Holding Register."
+        },
+        "ExportError": {
+          "docs": "The message was unable to be exported."
+        },
+        "ReanchorFailed": {
+          "docs": "`MultiLocation` value failed to be reanchored."
+        },
+        "NoDeal": {
+          "docs": "No deal is possible under the given constraints."
+        },
+        "FeesNotMet": {
+          "docs": "Fees were required which the origin could not pay."
+        },
+        "LockError": {
+          "docs": "Some other error with locking."
+        },
+        "NoPermission": {
+          "docs": "The state was not in a condition where the operation was valid to make."
+        },
+        "Unanchored": {
+          "docs": "The universal location of the local consensus is improper."
+        },
+        "NotDepositable": {
+          "docs": "An asset cannot be deposited, probably because too much of it already exists."
+        },
+        "TooManyAssets": {
+          "docs": "Too many assets matched the given asset filter."
+        },
+        "UnhandledXcmVersion": {},
+        "WeightLimitReached": {
+          "fields": {
+            "0": {
+              "name": "weight",
+              "docs": "The weight limit that would have been exceeded."
+            }
+          }
+        },
+        "Barrier": {},
+        "WeightNotComputable": {},
+        "ExceedsStackLimit": {}
+      },
+      "unitConstructor": true
+    },
+    "staging_xcm::v5::PalletInfo": {
+      "name": "PalletInfo",
+      "dir": "src/Xcm/v5/PalletInfo",
+      "generate": true,
+      "docs": "Information about a pallet on a Substrate-based chain.",
+      "fields": {
+        "index": {
+          "docs": "The index which identifies the pallet."
+        },
+        "name": {
+          "docs": "The name of the pallet. Max length is `MAX_PALLET_NAME_LEN`."
+        },
+        "module_name": {
+          "docs": "The module name of the pallet. Max length is `MAX_PALLET_NAME_LEN`."
+        },
+        "major": {
+          "docs": "The major version of the crate which implements the pallet."
+        },
+        "minor": {
+          "docs": "The minor version of the crate which implements the pallet."
+        },
+        "patch": {
+          "docs": "The patch version of the crate which implements the pallet."
+        }
+      }
+    },
+    "xcm::v3::MaybeErrorCode": {
+      "name": "MaybeErrorCode",
+      "dir": "src/Xcm/v3/MaybeErrorCode",
+      "generate": true,
+      "variants": {
+        "Success": {
+          "docs": "No error occurred."
+        },
+        "Error": {
+          "docs": "An error occurred, containing the dispatch error bytes.",
+          "fields": {
+            "0": {
+              "name": "errorBytes",
+              "docs": "Dispatch error bytes."
+            }
+          }
+        },
+        "TruncatedError": {
+          "docs": "An error occurred but the error code was truncated to MAX_DISPATCH_ERROR_LEN bytes.",
+          "fields": {
+            "0": {
+              "name": "errorBytes",
+              "docs": "Truncated dispatch error bytes."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::Response": {
+      "name": "Response",
+      "dir": "src/Xcm/v5/Response",
+      "generate": true,
+      "variants": {
+        "Null": {
+          "docs": "No response. Serves as a neutral default."
+        },
+        "Assets": {
+          "docs": "Some assets.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "Assets payload."
+            }
+          }
+        },
+        "ExecutionResult": {
+          "docs": "The outcome of an XCM instruction.",
+          "fields": {
+            "0": {
+              "name": "error",
+              "hasName": "hasError",
+              "tuple": ["index", "err"],
+              "docs": "The index of the instruction that caused the error."
+            }
+          }
+        },
+        "Version": {
+          "docs": "An XCM version.",
+          "fields": {
+            "0": {
+              "name": "version",
+              "docs": "XCM version value."
+            }
+          }
+        },
+        "PalletsInfo": {
+          "docs": "The index, instance name, pallet name and version of some pallets.",
+          "fields": {
+            "0": {
+              "name": "pallets",
+              "docs": "Array of `PalletInfo` structs, containing the info of the pallets. Max length is MAX_PALLETS_INFO (64)."
+            }
+          }
+        },
+        "DispatchResult": {
+          "docs": "The status of a dispatch attempt using `Transact`.",
+          "fields": {
+            "0": {
+              "name": "result",
+              "docs": "Dispatch result status."
+            }
+          }
+        }
+      }
+    },
+    "xcm::v3::OriginKind": {
+      "name": "OriginKind",
+      "dir": "src/Xcm/v5/OriginKind",
+      "generate": true,
+      "variants": {
+        "Native": {
+          "docs": "Origin should just be the native dispatch origin representation for the sender in the local runtime framework. For Cumulus/Frame chains this is the Parachain or Relay origin if coming from a chain, though there may be others if the MultiLocation XCM origin has a primary/native dispatch origin form."
+        },
+        "SovereignAccount": {
+          "docs": "Origin should just be the standard account-based origin with the sovereign account of the sender. For Cumulus/Frame chains, this is the Signed origin."
+        },
+        "Superuser": {
+          "docs": "Origin should be the super-user. For Cumulus/Frame chains, this is the Root origin. This will not usually be an available option."
+        },
+        "Xcm": {
+          "docs": "Origin should be interpreted as an XCM native origin and the MultiLocation should be encoded directly in the dispatch origin unchanged. For Cumulus/Frame chains, this will be the `pallet_xcm::Origin::Xcm` type."
+        }
+      }
+    },
+    "staging_xcm::v5::QueryResponseInfo": {
+      "name": "QueryResponseInfo",
+      "dir": "src/Xcm/v5/QueryResponseInfo",
+      "generate": true,
+      "docs": "Information regarding the composition of a query response.",
+      "fields": {
+        "destination": {
+          "docs": "The destination to which the query response message should be sent."
+        },
+        "query_id": {
+          "docs": "The `query_id` field of the `QueryResponse` message."
+        },
+        "max_weight": {
+          "docs": "The `max_weight` field of the `QueryResponse` message."
+        }
+      }
+    },
+    "staging_xcm::v5::asset::WildFungibility": {
+      "name": "WildFungibility",
+      "dir": "src/Xcm/v5/WildFungibility",
+      "generate": true,
+      "variants": {
+        "Fungible": {
+          "docs": "The asset is fungible."
+        },
+        "NonFungible": {
+          "docs": "The asset is not fungible."
+        }
+      }
+    },
+    "staging_xcm::v5::asset::WildAsset": {
+      "name": "WildAsset",
+      "dir": "src/Xcm/v5/WildAsset",
+      "generate": true,
+      "variants": {
+        "All": {
+          "docs": "All assets in Holding."
+        },
+        "AllOf": {
+          "docs": "All assets in Holding of a given fungibility and ID.",
+          "fields": {
+            "id": {
+              "docs": "The asset class to match against."
+            },
+            "fun": {
+              "docs": "The fungibility to match against."
+            }
+          }
+        },
+        "AllCounted": {
+          "docs": "All assets in Holding, up to `uint32` individual assets (different instances of non-fungibles are separate assets).",
+          "fields": {
+            "0": {
+              "name": "count",
+              "docs": "The upper bound of matched assets."
+            }
+          }
+        },
+        "AllOfCounted": {
+          "docs": "All assets in Holding of a given fungibility and ID up to `count` individual assets (different instances of non-fungibles are separate assets).",
+          "fields": {
+            "id": {
+              "docs": "The asset class to match against."
+            },
+            "fun": {
+              "docs": "The fungibility to match against."
+            },
+            "count": {
+              "docs": "The limit of assets to match against."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::asset::AssetFilter": {
+      "name": "AssetFilter",
+      "dir": "src/Xcm/v5/AssetFilter",
+      "generate": true,
+      "variants": {
+        "Definite": {
+          "docs": "Specify the filter as being everything contained by the given `Assets` inner.",
+          "fields": {
+            "0": {
+              "name": "assets",
+              "docs": "The concrete assets used by the filter."
+            }
+          }
+        },
+        "Wild": {
+          "docs": "Specify the filter as the given `WildAsset` wildcard.",
+          "fields": {
+            "0": {
+              "name": "wildAsset",
+              "docs": "The wildcard asset selector."
+            }
+          }
+        }
+      }
+    },
+    "xcm::v3::WeightLimit": {
+      "name": "WeightLimit",
+      "dir": "src/Xcm/v5/WeightLimit",
+      "generate": true,
+      "variants": {
+        "Unlimited": {
+          "docs": "No limit on weight."
+        },
+        "Limited": {
+          "docs": "A specific weight limit.",
+          "fields": {
+            "0": {
+              "name": "weight",
+              "docs": "Weight limit value."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::asset::AssetTransferFilter": {
+      "name": "AssetTransferFilter",
+      "dir": "src/Xcm/v5/AssetTransferFilter",
+      "generate": true,
+      "variants": {
+        "Teleport": {
+          "docs": "Teleport assets matching `AssetFilter` to a specific destination.",
+          "fields": {
+            "0": {
+              "name": "assetFilter",
+              "docs": "Asset filter used for teleport transfer."
+            }
+          }
+        },
+        "ReserveDeposit": {
+          "docs": "Reserve-transfer assets matching `AssetFilter` to a specific destination, using the local chain as reserve.",
+          "fields": {
+            "0": {
+              "name": "assetFilter",
+              "docs": "Asset filter used for reserve-deposit transfer."
+            }
+          }
+        },
+        "ReserveWithdraw": {
+          "docs": "Reserve-transfer assets matching `AssetFilter` to a specific destination, using the destination as reserve.",
+          "fields": {
+            "0": {
+              "name": "assetFilter",
+              "docs": "Asset filter used for reserve-withdraw transfer."
+            }
+          }
+        }
+      }
+    },
+    "staging_xcm::v5::Hint": {
+      "name": "Hint",
+      "dir": "src/Xcm/v5/Hint",
+      "generate": true,
+      "variants": {
+        "AssetClaimer": {
+          "docs": "Set asset claimer for all the trapped assets during the execution.",
+          "fields": {
+            "location": {
+              "docs": "The claimer location."
+            }
+          }
         }
       }
     },
@@ -26,7 +1355,10 @@
         "Parachain": {
           "docs": "An indexed parachain belonging to and operated by the context.",
           "fields": {
-            "0": { "name": "parachainId", "docs": "The parachain identifier." }
+            "0": {
+              "name": "parachainId",
+              "docs": "The parachain identifier."
+            }
           }
         },
         "AccountId32": {
@@ -35,7 +1367,9 @@
             "network": {
               "docs": "The `NetworkId` associated with the account."
             },
-            "id": { "docs": "The 32-byte identifier for the account." }
+            "id": {
+              "docs": "The 32-byte identifier for the account."
+            }
           }
         },
         "AccountIndex64": {
@@ -44,7 +1378,9 @@
             "network": {
               "docs": "The `NetworkId` associated with the account."
             },
-            "index": { "docs": "The 8-byte index identifier for the account." }
+            "index": {
+              "docs": "The 8-byte index identifier for the account."
+            }
           }
         },
         "AccountKey20": {
@@ -62,7 +1398,10 @@
         "PalletInstance": {
           "docs": "An instanced, indexed pallet that forms a constituent part of the context.",
           "fields": {
-            "0": { "name": "instance", "docs": "The pallet instance index." }
+            "0": {
+              "name": "instance",
+              "docs": "The pallet instance index."
+            }
           }
         },
         "GeneralIndex": {
@@ -94,7 +1433,9 @@
         "Plurality": {
           "docs": "A pluralistic body existing within consensus.",
           "fields": {
-            "id": { "docs": "The identifier for the body of the plurality." },
+            "id": {
+              "docs": "The identifier for the body of the plurality."
+            },
             "part": {
               "docs": "The part of the body that is relevant for this junction."
             }
@@ -111,17 +1452,25 @@
         }
       }
     },
-    "staging_xcm::v5::junction::NetworkId": {
-      "name": "NetworkId",
-      "dir": "src/Xcm/v5/NetworkId"
+    "sp_weights::weight_v2::Weight": {
+      "name": "Weight",
+      "dir": "src/Xcm/v5/Weight",
+      "generate": true,
+      "structConstructor": "fromParts",
+      "docs": "Weight v2 used for measurement for an XCM execution",
+      "fields": {
+        "ref_time": {
+          "docs": "The computational time used to execute some logic based on reference hardware."
+        },
+        "proof_size": {
+          "docs": "The size of the proof needed to execute some logic."
+        }
+      }
     },
-    "xcm::v3::junction::BodyId": {
-      "name": "BodyId",
-      "dir": "src/Xcm/v5/BodyId"
-    },
-    "xcm::v3::junction::BodyPart": {
-      "name": "BodyPart",
-      "dir": "src/Xcm/v5/BodyPart"
+    "xcm::double_encoded::DoubleEncoded": {
+      "name": "DoubleEncoded",
+      "dir": "-",
+      "inline": true
     }
   }
 }

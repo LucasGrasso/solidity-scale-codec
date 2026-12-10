@@ -10,9 +10,6 @@ import {BodyId} from "../BodyId/BodyId.sol";
 import {BodyPart} from "../BodyPart/BodyPart.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {NetworkIdCodec} from "../NetworkId/NetworkIdCodec.sol";
-import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
-import {Address} from "../../../Scale/Address/Address.sol";
-import {U8} from "../../../Scale/Unsigned/U8.sol";
 import {BodyIdCodec} from "../BodyId/BodyIdCodec.sol";
 import {BodyPartCodec} from "../BodyPart/BodyPartCodec.sol";
 
@@ -48,7 +45,7 @@ struct ParachainParams {
 
 /// @notice Parameters for a `AccountId32` junction.
 struct AccountId32Params {
-    /// @custom:property Whether `network` is present. If false, `network` is ignored.
+    /// @custom:property Whether `network` is present. If false, the value is ignored.
     bool hasNetwork;
     /// @custom:property The `NetworkId` associated with the account. Only meaningful if `hasNetwork` is true.
     NetworkId network;
@@ -58,7 +55,7 @@ struct AccountId32Params {
 
 /// @notice Parameters for a `AccountIndex64` junction.
 struct AccountIndex64Params {
-    /// @custom:property Whether `network` is present. If false, `network` is ignored.
+    /// @custom:property Whether `network` is present. If false, the value is ignored.
     bool hasNetwork;
     /// @custom:property The `NetworkId` associated with the account. Only meaningful if `hasNetwork` is true.
     NetworkId network;
@@ -68,7 +65,7 @@ struct AccountIndex64Params {
 
 /// @notice Parameters for a `AccountKey20` junction.
 struct AccountKey20Params {
-    /// @custom:property Whether `network` is present. If false, `network` is ignored.
+    /// @custom:property Whether `network` is present. If false, the value is ignored.
     bool hasNetwork;
     /// @custom:property The `NetworkId` associated with the account. Only meaningful if `hasNetwork` is true.
     NetworkId network;
@@ -145,13 +142,13 @@ function accountId32(
             payload: abi.encodePacked(
                 (
                     params.hasNetwork
-                        ? bytes.concat(
+                        ? abi.encodePacked(
                             hex"01",
                             NetworkIdCodec.encode(params.network)
                         )
                         : bytes(hex"00")
                 ),
-                Bytes32.encode(params.id)
+                params.id
             )
         });
 }
@@ -168,7 +165,7 @@ function accountIndex64(
             payload: abi.encodePacked(
                 (
                     params.hasNetwork
-                        ? bytes.concat(
+                        ? abi.encodePacked(
                             hex"01",
                             NetworkIdCodec.encode(params.network)
                         )
@@ -191,13 +188,13 @@ function accountKey20(
             payload: abi.encodePacked(
                 (
                     params.hasNetwork
-                        ? bytes.concat(
+                        ? abi.encodePacked(
                             hex"01",
                             NetworkIdCodec.encode(params.network)
                         )
                         : bytes(hex"00")
                 ),
-                Address.encode(params.key)
+                params.key
             )
         });
 }
@@ -211,7 +208,7 @@ function palletInstance(
     return
         Junction({
             variant: JunctionVariant.PalletInstance,
-            payload: U8.encode(params.instance)
+            payload: abi.encodePacked(params.instance)
         });
 }
 
@@ -239,10 +236,7 @@ function generalKey(
     return
         Junction({
             variant: JunctionVariant.GeneralKey,
-            payload: abi.encodePacked(
-                U8.encode(params.length),
-                Bytes32.encode(params.key)
-            )
+            payload: abi.encodePacked(params.length, params.key)
         });
 }
 

@@ -14,8 +14,8 @@ struct Weight {
 }
 
 /// @notice Constructs a `Weight` from its fields.
-/// @param refTime The computational time used to execute some logic based on reference hardware.
-/// @param proofSize The size of the proof needed to execute some logic.
+/// @param refTime The `refTime` field.
+/// @param proofSize The `proofSize` field.
 /// @return A `Weight` with the given fields.
 function fromParts(
     uint64 refTime,

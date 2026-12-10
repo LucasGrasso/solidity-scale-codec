@@ -22,6 +22,15 @@ cargo run --release > output.txt
 
 This generates variants for each subtype of Xcm (v5).
 
+## Printing XCM Limits
+
+```bash
+cd rust-encoder
+cargo run --release --locked -- limits > ../codegen/xcm/limits.json
+```
+
+This prints the bounds and decoding limits of `staging-xcm` (`MAX_XCM_DECODE_DEPTH`, `MaxPalletNameLen`, …) that the XCM codec generator uses. CI checks that the committed file matches.
+
 ## Output Format
 
 Example:

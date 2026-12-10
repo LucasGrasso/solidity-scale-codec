@@ -308,7 +308,19 @@ contract XcmErrorTest is Test {
 
     function testDecodeRevertsOnInvalidVariant() public {
         vm.expectRevert();
-        wrapper.decode(hex"24");
+        wrapper.decode(hex"29");
+    }
+
+    // Variants 36 to 40 exist in polkadot-sdk (`xcm::v5::traits::Error`) and must decode.
+    function testDecodeAcceptsVariantsAfterTooManyAssets() public view {
+        wrapper.decode(hex"24"); // UnhandledXcmVersion
+        wrapper.decode(
+            hex"25"
+            hex"0000"
+        ); // WeightLimitReached(Weight { 0, 0 })
+        wrapper.decode(hex"26"); // Barrier
+        wrapper.decode(hex"27"); // WeightNotComputable
+        wrapper.decode(hex"28"); // ExceedsStackLimit
     }
 
     function testDecodeRevertsOnTruncatedTrapPayload() public {

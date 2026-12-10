@@ -49,7 +49,8 @@ library JunctionCodec {
     /// @notice Returns the number of bytes that the `Junction` at `offset` occupies, validating it.
     /// @param data The byte sequence containing the encoded `Junction`.
     /// @param offset The starting index in `data`.
-    /// @return The number of bytes that the `Junction` occupies, including the variant index.
+    /// @return The number of bytes that the `Junction` occupies.
+    // solhint-disable-next-line function-max-lines
     function encodedSizeAt(
         bytes memory data,
         uint256 offset
@@ -59,60 +60,80 @@ library JunctionCodec {
         if (variant > uint8(type(JunctionVariant).max))
             revert InvalidJunctionVariant(variant);
         uint256 cursor = offset + 1;
-        if (variant == uint8(JunctionVariant.Parachain)) {
-            {
-                (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                UnsignedUtils.toU32(v);
-                cursor += n;
-            }
-        } else if (variant == uint8(JunctionVariant.AccountId32)) {
-            if (Bool.decodeAt(data, cursor)) {
-                ++cursor;
-                cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
+
+        if (variant < 5) {
+            if (variant < 2) {
+                if (variant < 1) {
+                    {
+                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
+                        UnsignedUtils.toU32(v);
+                        cursor += n;
+                    }
+                } else {
+                    if (Bool.decodeAt(data, cursor)) {
+                        ++cursor;
+                        cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
+                    } else {
+                        ++cursor;
+                    }
+                    cursor += 32;
+                }
             } else {
-                ++cursor;
+                if (variant < 3) {
+                    if (Bool.decodeAt(data, cursor)) {
+                        ++cursor;
+                        cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
+                    } else {
+                        ++cursor;
+                    }
+                    {
+                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
+                        UnsignedUtils.toU64(v);
+                        cursor += n;
+                    }
+                } else {
+                    if (variant < 4) {
+                        if (Bool.decodeAt(data, cursor)) {
+                            ++cursor;
+                            cursor += NetworkIdCodec.encodedSizeAt(
+                                data,
+                                cursor
+                            );
+                        } else {
+                            ++cursor;
+                        }
+                        cursor += 20;
+                    } else {
+                        ++cursor;
+                    }
+                }
             }
-            cursor += 32;
-        } else if (variant == uint8(JunctionVariant.AccountIndex64)) {
-            if (Bool.decodeAt(data, cursor)) {
-                ++cursor;
-                cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
+        } else {
+            if (variant < 7) {
+                if (variant < 6) {
+                    {
+                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
+                        UnsignedUtils.toU128(v);
+                        cursor += n;
+                    }
+                } else {
+                    {
+                        uint8 v = U8.decodeAt(data, cursor);
+                        if (v < 1 || v > 32) revert InvalidJunctionPayload();
+                    }
+                    ++cursor;
+                    cursor += 32;
+                }
             } else {
-                ++cursor;
+                if (variant > 7) {
+                    if (variant < 9) {
+                        cursor += BodyIdCodec.encodedSizeAt(data, cursor);
+                        cursor += BodyPartCodec.encodedSizeAt(data, cursor);
+                    } else {
+                        cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
+                    }
+                }
             }
-            {
-                (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                UnsignedUtils.toU64(v);
-                cursor += n;
-            }
-        } else if (variant == uint8(JunctionVariant.AccountKey20)) {
-            if (Bool.decodeAt(data, cursor)) {
-                ++cursor;
-                cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
-            } else {
-                ++cursor;
-            }
-            cursor += 20;
-        } else if (variant == uint8(JunctionVariant.PalletInstance)) {
-            ++cursor;
-        } else if (variant == uint8(JunctionVariant.GeneralIndex)) {
-            {
-                (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                UnsignedUtils.toU128(v);
-                cursor += n;
-            }
-        } else if (variant == uint8(JunctionVariant.GeneralKey)) {
-            {
-                uint8 v = U8.decodeAt(data, cursor);
-                if (v < 1 || v > 32) revert InvalidJunctionPayload();
-            }
-            ++cursor;
-            cursor += 32;
-        } else if (variant == uint8(JunctionVariant.Plurality)) {
-            cursor += BodyIdCodec.encodedSizeAt(data, cursor);
-            cursor += BodyPartCodec.encodedSizeAt(data, cursor);
-        } else if (variant == uint8(JunctionVariant.GlobalConsensus)) {
-            cursor += NetworkIdCodec.encodedSizeAt(data, cursor);
         }
         if (cursor > data.length) revert InvalidJunctionLength();
         return cursor - offset;
@@ -157,6 +178,7 @@ library JunctionCodec {
             params.parachainId = UnsignedUtils.toU32(v);
             cursor += n;
         }
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `AccountId32` junction. Reverts if it is another variant.
@@ -181,6 +203,7 @@ library JunctionCodec {
         }
         params.id = Bytes32.decodeAt(junction.payload, cursor);
         cursor += 32;
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `AccountIndex64` junction. Reverts if it is another variant.
@@ -208,6 +231,7 @@ library JunctionCodec {
             params.index = UnsignedUtils.toU64(v);
             cursor += n;
         }
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `AccountKey20` junction. Reverts if it is another variant.
@@ -232,6 +256,7 @@ library JunctionCodec {
         }
         params.key = Address.decodeAt(junction.payload, cursor);
         cursor += 20;
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `PalletInstance` junction. Reverts if it is another variant.
@@ -244,6 +269,7 @@ library JunctionCodec {
         uint256 cursor = 0;
         params.instance = U8.decodeAt(junction.payload, cursor);
         ++cursor;
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `GeneralIndex` junction. Reverts if it is another variant.
@@ -259,6 +285,7 @@ library JunctionCodec {
             params.index = UnsignedUtils.toU128(v);
             cursor += n;
         }
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `GeneralKey` junction. Reverts if it is another variant.
@@ -270,9 +297,19 @@ library JunctionCodec {
         _assertVariant(junction, JunctionVariant.GeneralKey);
         uint256 cursor = 0;
         params.length = U8.decodeAt(junction.payload, cursor);
+        if (params.length < 1 || params.length > 32)
+            revert InvalidJunctionPayload();
         ++cursor;
         params.key = Bytes32.decodeAt(junction.payload, cursor);
         cursor += 32;
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
+    }
+
+    /// @notice Checks that a `Junction` is a `OnlyChild`, which has no fields. Reverts otherwise.
+    /// @param junction The `Junction` to check.
+    function asOnlyChild(Junction memory junction) internal pure {
+        _assertVariant(junction, JunctionVariant.OnlyChild);
+        if (junction.payload.length != 0) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `Plurality` junction. Reverts if it is another variant.
@@ -293,6 +330,7 @@ library JunctionCodec {
             (params.part, n) = BodyPartCodec.decodeAt(junction.payload, cursor);
             cursor += n;
         }
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     /// @notice Decodes the parameters of a `GlobalConsensus` junction. Reverts if it is another variant.
@@ -311,6 +349,7 @@ library JunctionCodec {
             );
             cursor += n;
         }
+        if (cursor != junction.payload.length) revert InvalidJunctionPayload();
     }
 
     function _assertVariant(
