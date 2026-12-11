@@ -35,6 +35,8 @@ export type TypeConfig = {
   docs?: string;
   fields?: Record<string, FieldConfig>;
   variants?: Record<string, VariantConfig>;
+  /** JSON paths in `tests.fixtures` of lists of encoded values, which the property tests mutate. */
+  testSeeds?: string[];
 };
 
 /** A Solidity constant whose value comes from `limits.json`. */
@@ -56,4 +58,16 @@ export type ProjectConfig = {
   constants: Record<string, ConstantConfig>;
   userTypes: Record<string, UserTypeConfig>;
   types: Record<string, TypeConfig>;
+  /** Where to emit the generated tests. Without it, no tests are emitted. */
+  tests?: TestsConfig;
+};
+
+/** The generated tests (`VariantRejection.t.sol`, `Properties.t.sol`): see `emitters/tests.ts`. */
+export type TestsConfig = {
+  /** The directory of the test files, relative to the root. */
+  dir: string;
+  /** Prefix of the test contract names, so that they do not clash with another project's. */
+  prefix?: string;
+  /** A JSON file of reference values, relative to the root, read by the tests at run time. */
+  fixtures?: string;
 };

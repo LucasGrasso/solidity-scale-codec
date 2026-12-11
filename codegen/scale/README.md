@@ -52,6 +52,7 @@ Nothing is written until every check has passed.
 |             | `CountedEmitter`      | Enums whose variant `k` holds `[T; k]`, as `{count, items}`.                                                                 |
 |             | `NestingCodegen`      | Functions for a `nesting` rule: a container (`Xcm`) holding items (`Instruction`) that can hold the container again.         |
 |             | `ConstantsEmitter`    | The constants files.                                                                                                         |
+|             | `TestsEmitter`        | The tests every codec must pass, for the project's `tests` section: see [Generated tests](#generated-tests).                 |
 | `output/`   | `SolidityWriter`      | Formats the output with prettier and writes it.                                                                              |
 
 ## Adding a project
@@ -65,6 +66,21 @@ await new Generator(Project.load(entry, root)).run();
 ```
 
 Every type the generated types reach must be mapped in `config.json`. Mark the roots with `"generate": true`.
+
+## Generated tests
+
+With a `tests` section in `config.json`, the generator also writes two Solidity test files into `tests.dir`. Both follow from the models, so a new type, variant or version is covered as soon as it is generated:
+
+- `VariantRejection.t.sol` tries all 256 first bytes of every enum, and every count of a counted type. Sizing and decoding must reject each byte that is not a variant (past the last one, or reserved) with the type's variant error and that byte.
+- `Properties.t.sol` fuzzes every codec on any bytes. Sizing and decoding must accept the same inputs and fail with the same custom error, never a panic. Sizing must return the length that decoding reads, and what decoding accepts must re-encode to the same bytes.
+
+```json
+"tests": { "dir": "test/Xcm", "prefix": "Xcm", "fixtures": "test/fixtures/xcm_random.json" }
+```
+
+Random bytes rarely get past the first field. A type's `testSeeds` lists JSON paths in `fixtures` to arrays of encoded reference values (`[".programs.encoded", ".depth.encoded"]`); its property test then also fuzzes those values, each changed in one place. The generator fails if a path is not a non-empty list. `prefix` goes before the contract names, so that two projects' tests do not clash.
+
+These tests check the codecs against themselves. Whether they agree with Rust is for differential tests against a reference encoder, as `test/Xcm/Differential*.t.sol` do for XCM.
 
 ## Extending to other types (e.g. `Call`)
 

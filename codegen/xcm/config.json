@@ -69,7 +69,8 @@
           "name": "instructions",
           "docs": "Ordered instructions that compose the XCM program."
         }
-      }
+      },
+      "testSeeds": [".programs.encoded", ".depth.encoded"]
     },
     "staging_xcm::v5::Instruction": {
       "name": "Instruction",
@@ -607,7 +608,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".instructions.encoded"]
     },
     "staging_xcm::v5::junction::NetworkId": {
       "name": "NetworkId",
@@ -658,7 +660,8 @@
         "PolkadotBulletin": {
           "docs": "The Polkadot Bulletin Chain."
         }
-      }
+      },
+      "testSeeds": [".networkIds.encoded"]
     },
     "xcm::v3::junction::BodyId": {
       "name": "BodyId",
@@ -708,7 +711,8 @@
         "Treasury": {
           "docs": "The unambiguous treasury body (for Polkadot, an opinion on the topic given via a public referendum on the `treasurer` track)."
         }
-      }
+      },
+      "testSeeds": [".bodyIds.encoded"]
     },
     "xcm::v3::junction::BodyPart": {
       "name": "BodyPart",
@@ -765,7 +769,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".bodyParts.encoded"]
     },
     "staging_xcm::v5::junctions::Junctions": {
       "name": "Junctions",
@@ -862,7 +867,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".assetInstances.encoded"]
     },
     "staging_xcm::v5::asset::Fungibility": {
       "name": "Fungibility",
@@ -887,7 +893,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".fungibilities.encoded"]
     },
     "staging_xcm::v5::asset::Asset": {
       "name": "Asset",
@@ -913,7 +920,8 @@
           "name": "items",
           "docs": "The items of the array."
         }
-      }
+      },
+      "testSeeds": [".assetLists.encoded"]
     },
     "xcm::v5::traits::Error": {
       "name": "XcmError",
@@ -1048,7 +1056,8 @@
         "WeightNotComputable": {},
         "ExceedsStackLimit": {}
       },
-      "unitConstructor": true
+      "unitConstructor": true,
+      "testSeeds": [".xcmErrors.encoded"]
     },
     "staging_xcm::v5::PalletInfo": {
       "name": "PalletInfo",
@@ -1159,7 +1168,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".responses.encoded"]
     },
     "xcm::v3::OriginKind": {
       "name": "OriginKind",
@@ -1252,7 +1262,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".wildAssets.encoded"]
     },
     "staging_xcm::v5::asset::AssetFilter": {
       "name": "AssetFilter",
@@ -1277,7 +1288,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".assetFilters.encoded"]
     },
     "xcm::v3::WeightLimit": {
       "name": "WeightLimit",
@@ -1296,7 +1308,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".weightLimits.encoded"]
     },
     "staging_xcm::v5::asset::AssetTransferFilter": {
       "name": "AssetTransferFilter",
@@ -1330,7 +1343,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".assetTransferFilters.encoded"]
     },
     "staging_xcm::v5::Hint": {
       "name": "Hint",
@@ -1345,7 +1359,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".hints.encoded"]
     },
     "staging_xcm::v5::junction::Junction": {
       "name": "Junction",
@@ -1449,7 +1464,8 @@
             }
           }
         }
-      }
+      },
+      "testSeeds": [".junctions.encoded"]
     },
     "sp_weights::weight_v2::Weight": {
       "name": "Weight",
@@ -1471,5 +1487,10 @@
       "dir": "-",
       "inline": true
     }
+  },
+  "tests": {
+    "dir": "test/Xcm",
+    "prefix": "Xcm",
+    "fixtures": "test/fixtures/xcm_random.json"
   }
 }

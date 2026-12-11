@@ -4,6 +4,7 @@ import type { Model } from "./model/types.ts";
 import { ConstantsEmitter } from "./emitters/constants.ts";
 import { EmitEnvironment } from "./emitters/environment.ts";
 import { emitterFor } from "./emitters/index.ts";
+import { TestsEmitter } from "./emitters/tests.ts";
 import { SolidityWriter } from "./output/writer.ts";
 import { names } from "./solidity/names.ts";
 
@@ -12,7 +13,8 @@ import { names } from "./solidity/names.ts";
  *
  *   1. build the models of the configured types from the metadata (`ModelBuilder`);
  *   2. check that the generated names do not collide;
- *   3. emit every file in memory (`TypeEmitter` subclasses, `ConstantsEmitter`);
+ *   3. emit every file in memory (`TypeEmitter` subclasses, `ConstantsEmitter`, and the tests that
+ *      every codec must pass, `TestsEmitter`);
  *   4. check that every rule and config entry applied to something;
  *   5. format and write the files.
  *
@@ -44,6 +46,12 @@ export class Generator {
       outputs.set(names.typeFile(m), out.type);
       outputs.set(names.codecFile(m), out.codec);
     }
+    if (this.project.config.tests)
+      for (const [file, source] of new TestsEmitter(
+        this.project,
+        models,
+      ).emit())
+        outputs.set(file, source);
     const unused = this.project.unused();
     if (unused.length)
       throw new Error(
