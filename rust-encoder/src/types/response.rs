@@ -4,7 +4,7 @@ use staging_xcm::v5::{
     MaybeErrorCode, PalletInfo, Response,
 };
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 fn bounded_pallets(pallets: Vec<PalletInfo>) -> BoundedVec<PalletInfo, MaxPalletsInfo> {
     BoundedVec::try_from(pallets).expect("bounded pallet list")
@@ -30,15 +30,17 @@ pub fn samples() -> Vec<Example> {
         encode_example("response_version", Response::Version(5)),
         encode_example(
             "response_pallets_info",
-            Response::PalletsInfo(bounded_pallets(vec![PalletInfo::new(
-                10,
-                b"balances".to_vec(),
-                b"pallet_balances".to_vec(),
-                1,
-                2,
-                3,
-            )
-            .expect("valid pallet info")])),
+            Response::PalletsInfo(bounded_pallets(vec![
+                PalletInfo::new(
+                    10,
+                    b"balances".to_vec(),
+                    b"pallet_balances".to_vec(),
+                    1,
+                    2,
+                    3,
+                )
+                .expect("valid pallet info"),
+            ])),
         ),
         encode_example(
             "response_dispatch_result_success",

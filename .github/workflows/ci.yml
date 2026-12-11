@@ -89,11 +89,13 @@ jobs:
           cache: npm
       - name: Install Rust
         run: |
-          rustup toolchain install 1.100.1 --profile minimal
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
           rustup default 1.100.1
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-encoder
+      - run: cargo fmt --check
+        working-directory: rust-encoder
       - run: cargo test --release --locked
         working-directory: rust-encoder
       - name: Regenerate the reference encodings

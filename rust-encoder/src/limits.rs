@@ -13,11 +13,17 @@ use staging_xcm::{MAX_INSTRUCTIONS_TO_DECODE, MAX_XCM_DECODE_DEPTH};
 pub fn print() {
     let limits: [(&str, u64); 8] = [
         ("MAX_XCM_DECODE_DEPTH", MAX_XCM_DECODE_DEPTH.into()),
-        ("MAX_INSTRUCTIONS_TO_DECODE", MAX_INSTRUCTIONS_TO_DECODE.into()),
+        (
+            "MAX_INSTRUCTIONS_TO_DECODE",
+            MAX_INSTRUCTIONS_TO_DECODE.into(),
+        ),
         ("MAX_ITEMS_IN_ASSETS", MAX_ITEMS_IN_ASSETS as u64),
         ("MaxPalletNameLen", MaxPalletNameLen::get().into()),
         ("MaxPalletsInfo", MaxPalletsInfo::get().into()),
-        ("MaxAssetTransferFilters", MaxAssetTransferFilters::get().into()),
+        (
+            "MaxAssetTransferFilters",
+            MaxAssetTransferFilters::get().into(),
+        ),
         ("MaxDispatchErrorLen", MaxDispatchErrorLen::get().into()),
         ("HintNumVariants", HintNumVariants::get().into()),
     ];
