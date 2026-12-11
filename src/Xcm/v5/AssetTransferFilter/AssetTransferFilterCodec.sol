@@ -173,29 +173,13 @@ library AssetTransferFilterCodec {
         AssetTransferFilter[] memory items
     ) internal pure returns (bytes memory result) {
         uint256 length = items.length;
-        if (length < 32) {
-            result = Compact.encode(length);
-            for (uint256 i = 0; i < length; ++i) {
-                result = abi.encodePacked(
-                    result,
-                    uint8(items[i].variant),
-                    items[i].payload
-                );
-            }
-            return result;
-        }
-        // Sizes the result first, so that it is allocated and written only once.
-        bytes memory prefix = Compact.encode(length);
-        uint256 total = prefix.length + length;
+        result = Compact.encode(length);
         for (uint256 i = 0; i < length; ++i) {
-            total += items[i].payload.length;
-        }
-        result = new bytes(total);
-        uint256 pos = BytesUtils.write(result, 0, prefix);
-        for (uint256 i = 0; i < length; ++i) {
-            AssetTransferFilter memory item = items[i];
-            result[pos] = bytes1(uint8(item.variant));
-            pos = BytesUtils.write(result, pos + 1, item.payload);
+            result = abi.encodePacked(
+                result,
+                uint8(items[i].variant),
+                items[i].payload
+            );
         }
     }
 

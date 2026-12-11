@@ -6,10 +6,10 @@ import type { Model } from "../model/types.ts";
 export class EmitEnvironment {
   readonly project: Project;
   readonly depth: DepthAnalysis;
-  /** Types used as list items, whose codecs need `encodeArray`. */
-  readonly listItems: Set<Model>;
+  /** Types used as list items, whose codecs need `encodeArray`, with the most items a list can hold. */
+  readonly listItems: Map<Model, number>;
 
-  constructor(project: Project, listItems: Set<Model>) {
+  constructor(project: Project, listItems: Map<Model, number>) {
     this.project = project;
     this.depth = new DepthAnalysis(project.rules);
     this.listItems = listItems;

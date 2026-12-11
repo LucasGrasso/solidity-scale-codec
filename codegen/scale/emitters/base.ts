@@ -119,6 +119,8 @@ export abstract class TypeEmitter {
     /// @param items The items to encode.
     /// @return result SCALE-encoded byte sequence.`;
     const payload = this.m.repr === "payload";
+    // The single-buffer path only pays off for long lists; skip it when no list can be that long.
+    const long = this.env.listItems.get(this.m)! >= SINGLE_BUFFER_THRESHOLD;
     const item = payload
       ? "uint8(items[i].variant), items[i].payload"
       : "encode(items[i])";
@@ -126,7 +128,7 @@ export abstract class TypeEmitter {
         for (uint256 i = 0; i < length; ++i) {
             result = abi.encodePacked(result, ${item});
         }`;
-    if (!payload) {
+    if (!payload || !long) {
       return `${docs}
     function encodeArray(${name}[] memory items) internal pure returns (bytes memory result) {
         uint256 length = items.length;

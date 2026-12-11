@@ -51,13 +51,18 @@ export class ModelBuilder {
     return [...this.built.values()];
   }
 
-  /** The models of types used as list items: their codecs need `encodeArray`. */
-  listItems(): Set<Model> {
-    const items = new Set<Model>();
+  /**
+   * The models of types used as list items, whose codecs need `encodeArray`, each with the most items
+   * that a list of it can hold: the largest limit among its lists, or `Infinity` if one has none.
+   */
+  listItems(): Map<Model, number> {
+    const items = new Map<Model, number>();
     for (const m of this.built.values())
       for (const f of allFields(m))
         walkKind(f.kind, (k) => {
-          if (k.tag === "list") items.add(k.item);
+          if (k.tag !== "list") return;
+          const max = k.max?.value ?? Infinity;
+          items.set(k.item, Math.max(items.get(k.item) ?? 0, max));
         });
     return items;
   }
