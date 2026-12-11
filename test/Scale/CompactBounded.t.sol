@@ -21,8 +21,8 @@ contract Harness {
     ) external pure returns (uint256 n) {
         uint256 v;
         (v, n) = Compact.decodeAt(d, o);
-        if (v > (uint256(1) << (m * 8)) - 1)
-            revert UnsignedUtils.NumberTooLarge(v, (uint256(1) << (m * 8)) - 1);
+        uint256 max = type(uint256).max >> (256 - m * 8);
+        if (v > max) revert UnsignedUtils.NumberTooLarge(v, max);
     }
 }
 
@@ -42,7 +42,7 @@ contract CompactBoundedTest is Test {
     }
 
     function testFuzz_Bounded(bytes memory d, uint8 o, uint8 sel) public view {
-        uint256 m = [uint256(4), 8, 16][sel % 3];
+        uint256 m = [uint256(4), 8, 16, 32][sel % 4];
         _check(d, d.length == 0 ? 0 : o % (d.length + 1), m);
     }
 
@@ -51,7 +51,7 @@ contract CompactBoundedTest is Test {
         uint8 sel,
         uint8 trunc
     ) public view {
-        uint256 m = [uint256(4), 8, 16][sel % 3];
+        uint256 m = [uint256(4), 8, 16, 32][sel % 4];
         bytes memory e = Compact.encode(v);
         _check(e, 0, m);
         assembly {
@@ -72,5 +72,6 @@ contract CompactBoundedTest is Test {
         _check(d, 0, 4);
         _check(d, 0, 8);
         _check(d, 0, 16);
+        _check(d, 0, 32);
     }
 }

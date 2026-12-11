@@ -23,6 +23,13 @@ contract CompactWrapper {
     ) external pure returns (uint256, uint256) {
         return Compact.decodeAt(data, offset);
     }
+
+    function encodedSizeAt(
+        bytes memory data,
+        uint256 offset
+    ) external pure returns (uint256) {
+        return Compact.encodedSizeAt(data, offset);
+    }
 }
 
 contract CompactTest is Test {
@@ -184,5 +191,121 @@ contract CompactTest is Test {
 
         vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decodeAt(data, 10);
+    }
+
+    /// A big-mode encoding of a value below 2^30, with a non-zero last byte: only the range check catches it.
+    function test_RevertIf_NonCanonical_FourInBig() public {
+        // Header 0x03 (4 bytes), value 0x01000000 = 2^24.
+        vm.expectRevert(Compact.NonCanonicalEncoding.selector);
+        wrapper.decode(hex"0300000001");
+        vm.expectRevert(Compact.NonCanonicalEncoding.selector);
+        wrapper.encodedSizeAt(hex"0300000001", 0);
+    }
+
+    // ============ encodedSizeAt ============
+
+    function testFuzz_encodedSizeAt_matchesEncoding(
+        uint256 value,
+        bytes memory prefix
+    ) public view {
+        bytes memory encoded = Compact.encode(value);
+        bytes memory data = bytes.concat(prefix, encoded, hex"ff");
+        assertEq(wrapper.encodedSizeAt(data, prefix.length), encoded.length);
+    }
+
+    /// On any bytes, `encodedSizeAt` accepts what `decodeAt` accepts, reads as many bytes, and
+    /// reverts with the same error otherwise.
+    function testFuzz_encodedSizeAt_agreesWithDecodeAt(
+        bytes memory data,
+        uint256 offset
+    ) public view {
+        offset = bound(offset, 0, data.length + 1);
+        (bool decoded, bytes memory decodeResult) = address(wrapper).staticcall(
+            abi.encodeCall(wrapper.decodeAt, (data, offset))
+        );
+        (bool sized, bytes memory sizeResult) = address(wrapper).staticcall(
+            abi.encodeCall(wrapper.encodedSizeAt, (data, offset))
+        );
+        assertEq(sized, decoded);
+        if (decoded) {
+            (, uint256 bytesRead) = abi.decode(
+                decodeResult,
+                (uint256, uint256)
+            );
+            assertEq(abi.decode(sizeResult, (uint256)), bytesRead);
+        } else {
+            assertEq(sizeResult, decodeResult);
+        }
+    }
+
+    function test_encodedSizeAt_eachMode() public view {
+        assertEq(wrapper.encodedSizeAt(hex"00", 0), 1);
+        assertEq(wrapper.encodedSizeAt(hex"fc", 0), 1); // 63
+        assertEq(wrapper.encodedSizeAt(hex"0101", 0), 2); // 64
+        assertEq(wrapper.encodedSizeAt(hex"fdff", 0), 2); // 16383
+        assertEq(wrapper.encodedSizeAt(hex"02000100", 0), 4); // 16384
+        assertEq(wrapper.encodedSizeAt(hex"feffffff", 0), 4); // 2^30 - 1
+        assertEq(wrapper.encodedSizeAt(hex"0300000040", 0), 5); // 2^30
+        // At an offset, ignoring what follows.
+        assertEq(wrapper.encodedSizeAt(hex"aa0101bb", 1), 2);
+    }
+
+    /// Every big-mode width, from 4 to 32 bytes, with the largest value of that width.
+    function test_encodedSizeAt_everyBigWidth() public view {
+        for (uint256 m = 4; m <= 32; ++m) {
+            uint256 value = m == 32
+                ? type(uint256).max
+                : (uint256(1) << (8 * m)) - 1;
+            bytes memory encoded = Compact.encode(value);
+            assertEq(encoded.length, 1 + m);
+            assertEq(uint8(encoded[0]), ((m - 4) << 2) | 3);
+            assertEq(wrapper.encodedSizeAt(encoded, 0), 1 + m);
+        }
+    }
+
+    function test_encodedSizeAt_RevertIf_OffsetOutOfBounds() public {
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.encodedSizeAt(hex"", 0);
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.encodedSizeAt(hex"00", 1);
+    }
+
+    function test_encodedSizeAt_RevertIf_Truncated() public {
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.encodedSizeAt(hex"01", 0); // two-byte mode, one byte
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.encodedSizeAt(hex"020001", 0); // four-byte mode, three bytes
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.encodedSizeAt(hex"03000000", 0); // big mode, 4 bytes claimed, 3 given
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.encodedSizeAt(hex"aa0101", 2); // truncated at an offset
+    }
+
+    function test_encodedSizeAt_RevertIf_NonCanonical() public {
+        vm.expectRevert(Compact.NonCanonicalEncoding.selector);
+        wrapper.encodedSizeAt(hex"0100", 0); // 0 in two-byte mode
+        vm.expectRevert(Compact.NonCanonicalEncoding.selector);
+        wrapper.encodedSizeAt(hex"fd00", 0); // 63 in two-byte mode
+        vm.expectRevert(Compact.NonCanonicalEncoding.selector);
+        wrapper.encodedSizeAt(hex"feff0000", 0); // 16383 in four-byte mode
+        vm.expectRevert(Compact.NonCanonicalEncoding.selector);
+        wrapper.encodedSizeAt(
+            hex"0700000040"
+            hex"00",
+            0
+        ); // big mode, trailing zero
+    }
+
+    /// Headers that claim more than 32 bytes, even with enough data after them.
+    function test_encodedSizeAt_RevertIf_TooManyBytes() public {
+        bytes memory data = new bytes(80);
+        data[0] = 0x77; // m = 33
+        data[33] = 0x01;
+        vm.expectRevert(Compact.ValueOutOfRange.selector);
+        wrapper.encodedSizeAt(data, 0);
+        data[0] = 0xff; // m = 67
+        data[67] = 0x01;
+        vm.expectRevert(Compact.ValueOutOfRange.selector);
+        wrapper.encodedSizeAt(data, 0);
     }
 }
