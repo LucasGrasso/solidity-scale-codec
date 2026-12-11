@@ -13,8 +13,8 @@ import {
 } from "./BodyId.sol";
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {Bytes4} from "../../../Scale/Bytes/Bytes4.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 
 /// @title SCALE Codec for `BodyId`
 /// @notice SCALE-compliant encoder/decoder for the `BodyId` type (`xcm::v3::junction::BodyId`).
@@ -52,11 +52,7 @@ library BodyIdCodec {
             }
         } else {
             if (variant < 3) {
-                {
-                    (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                    UnsignedUtils.toU32(v);
-                    cursor += n;
-                }
+                cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
             }
         }
         if (cursor > data.length) revert InvalidBodyIdLength();

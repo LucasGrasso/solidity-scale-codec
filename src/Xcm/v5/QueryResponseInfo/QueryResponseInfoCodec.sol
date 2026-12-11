@@ -42,11 +42,7 @@ library QueryResponseInfoCodec {
     ) internal pure returns (uint256) {
         uint256 cursor = offset;
         cursor += LocationCodec.encodedSizeAt(data, cursor);
-        {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU64(v);
-            cursor += n;
-        }
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 8);
         cursor += WeightCodec.encodedSizeAt(data, cursor);
 
         return cursor - offset;
@@ -103,5 +99,22 @@ library QueryResponseInfoCodec {
             cursor += n;
         }
         bytesRead = cursor - offset;
+    }
+
+    /// @notice Returns the decoding levels that the `QueryResponseInfo` at `offset` adds, as parity-scale-codec counts them
+    ///         for `MAX_XCM_DECODE_DEPTH`: one for each list and each boxed value on the deepest path. At most 1.
+    /// @dev The value must already be validated, e.g. by `encodedSizeAt`.
+    /// @param data The byte sequence containing the encoded `QueryResponseInfo`.
+    /// @param offset The starting index in `data`.
+    /// @return depth The number of levels.
+    function depthAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 depth) {
+        uint256 cursor = offset;
+        {
+            uint256 d0 = LocationCodec.depthAt(data, cursor);
+            if (d0 > depth) depth = d0;
+        }
     }
 }

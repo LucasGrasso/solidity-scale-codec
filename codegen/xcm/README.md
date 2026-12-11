@@ -17,6 +17,8 @@ npm run codegen-xcm:fetch-metadata    # download fresh metadata from a node firs
 | `config.json`                       | Naming only: Solidity names, field names, docs, and where files go                                                                                    | Written by hand                                                                                         |
 | `extras/<Type>.sol`                 | Convenience functions appended to the generated `<Type>.sol` (`here()`, `parent()`, …)                                                                | Written by hand                                                                                         |
 
+Every rule, limit error and config entry must apply to something: the generator fails on one that matches no type, variant or field, so a typo or a field renamed in new metadata cannot silently drop a check. It also checks each rule's required keys on load.
+
 To change generated code, edit one of these files or the generator, never the output. CI runs the generator and fails if `src/Xcm` changes.
 
 ## Representation
@@ -26,4 +28,5 @@ To change generated code, edit one of these files or the generator, never the ou
 - An enum with data becomes `{Variant variant; bytes payload}`, with a constructor per variant and an `as<Variant>` decoder in the codec.
 - `Junctions` (`Here | X1([Junction; 1]) | … | X8`) becomes `{uint8 count; Junction[] items}`.
 - `Instruction` holds a nested `Xcm` as its encoding, in `bytes`. Decoding enforces `MAX_XCM_DECODE_DEPTH` and `MAX_INSTRUCTIONS_TO_DECODE` across nested programs.
+- Decoding enforces `MAX_XCM_DECODE_DEPTH` the way parity-scale-codec counts depth: each `Xcm`, each list of types and each boxed value (the `boxed` rule; `Junctions` holds `Arc`s) adds a level. Each type that can add levels gets a `depthAt` function, which `Instruction` calls only when a field could reach the limit.
 - Unused variant indices become `_Reserved<i>` enum members, which decoding rejects.

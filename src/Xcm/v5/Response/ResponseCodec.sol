@@ -235,6 +235,28 @@ library ResponseCodec {
         if (cursor != response.payload.length) revert InvalidResponsePayload();
     }
 
+    /// @notice Returns the decoding levels that the `Response` at `offset` adds, as parity-scale-codec counts them
+    ///         for `MAX_XCM_DECODE_DEPTH`: one for each list and each boxed value on the deepest path. At most 2.
+    /// @dev The value must already be validated, e.g. by `encodedSizeAt`.
+    /// @param data The byte sequence containing the encoded `Response`.
+    /// @param offset The starting index in `data`.
+    /// @return depth The number of levels.
+    function depthAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 depth) {
+        uint8 variant = uint8(data[offset]);
+        uint256 cursor = offset + 1;
+        if (variant == 1) {
+            {
+                uint256 d0 = AssetsCodec.depthAt(data, cursor);
+                if (d0 > depth) depth = d0;
+            }
+        } else if (variant == 4) {
+            if (depth < 1) depth = 1;
+        }
+    }
+
     function _assertVariant(
         Response memory response,
         ResponseVariant expected

@@ -74,4 +74,22 @@ library LocationCodec {
         }
         bytesRead = cursor - offset;
     }
+
+    /// @notice Returns the decoding levels that the `Location` at `offset` adds, as parity-scale-codec counts them
+    ///         for `MAX_XCM_DECODE_DEPTH`: one for each list and each boxed value on the deepest path. At most 1.
+    /// @dev The value must already be validated, e.g. by `encodedSizeAt`.
+    /// @param data The byte sequence containing the encoded `Location`.
+    /// @param offset The starting index in `data`.
+    /// @return depth The number of levels.
+    function depthAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 depth) {
+        uint256 cursor = offset;
+        ++cursor;
+        {
+            uint256 d0 = JunctionsCodec.depthAt(data, cursor);
+            if (d0 > depth) depth = d0;
+        }
+    }
 }

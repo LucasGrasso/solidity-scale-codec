@@ -61,11 +61,7 @@ library AssetInstanceCodec {
         if (variant < 3) {
             if (variant > 0) {
                 if (variant < 2) {
-                    {
-                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                        UnsignedUtils.toU128(v);
-                        cursor += n;
-                    }
+                    cursor += Compact.encodedSizeAtBounded(data, cursor, 16);
                 } else {
                     cursor += 4;
                 }

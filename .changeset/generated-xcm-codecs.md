@@ -12,6 +12,8 @@ Breaking changes:
 
 Fixes:
 
+- `MAX_XCM_DECODE_DEPTH` is counted as polkadot-sdk counts it: each `Xcm`, each list of types (even empty) and each `Junctions` other than `Here` adds a level. Before, only nested programs counted, so deeply nested messages that polkadot-sdk rejects decoded. Each type that can add levels has a new `depthAt` function.
+
 - Decoding rejects a parachain ID above `u32::MAX` in `Junction`, and a `Weight` component above `u64::MAX`, as polkadot-sdk does.
 - Sizing and decoding a `Fungibility` reject an amount above `u128::MAX`. Before, only `asFungible` did, so an `Xcm` holding such an amount decoded.
 

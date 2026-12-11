@@ -55,11 +55,12 @@ library MaybeErrorCodeCodec {
 
         if (variant > 0) {
             {
-                (uint256 length, ) = Compact.decodeAt(data, cursor);
+                (uint256 length, uint256 n) = Compact.decodeAt(data, cursor);
                 if (length > MAX_DISPATCH_ERROR_LEN)
                     revert MaybeErrorCodeTooLong(length);
+                cursor += n + length;
             }
-            cursor += Bytes.encodedSizeAt(data, cursor);
+            if (cursor > data.length) revert Bytes.InvalidBytesLength();
         }
 
         return cursor - offset;

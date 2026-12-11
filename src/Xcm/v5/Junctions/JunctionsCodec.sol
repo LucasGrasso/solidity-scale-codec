@@ -84,4 +84,17 @@ library JunctionsCodec {
         junctions = Junctions({count: count, items: items});
         bytesRead = cursor - offset;
     }
+
+    /// @notice Returns the decoding levels that the `Junctions` at `offset` adds, as parity-scale-codec counts them
+    ///         for `MAX_XCM_DECODE_DEPTH`: one for each list and each boxed value on the deepest path. At most 1.
+    /// @dev The value must already be validated, e.g. by `encodedSizeAt`.
+    /// @param data The byte sequence containing the encoded `Junctions`.
+    /// @param offset The starting index in `data`.
+    /// @return depth The number of levels.
+    function depthAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 depth) {
+        if (data[offset] != 0x00) depth = 1;
+    }
 }

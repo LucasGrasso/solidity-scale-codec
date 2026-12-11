@@ -36,7 +36,7 @@
       "name": "MAX_XCM_DECODE_DEPTH",
       "type": "uint32",
       "file": "src/Xcm/v5/Constants.sol",
-      "docs": "Maximum nesting level of XCM programs when decoding; the outermost program is level 1."
+      "docs": "Maximum decoding depth, counted as polkadot-sdk does: each `Xcm`, each list of types (even empty) and each `Junctions` other than `Here` adds a level."
     },
     "MAX_INSTRUCTIONS_TO_DECODE": {
       "name": "MAX_INSTRUCTIONS_TO_DECODE",

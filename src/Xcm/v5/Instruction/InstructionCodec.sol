@@ -58,7 +58,6 @@ import {
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {AssetsCodec} from "../Assets/AssetsCodec.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {ResponseCodec} from "../Response/ResponseCodec.sol";
 import {WeightCodec} from "../Weight/WeightCodec.sol";
 import {Bool} from "../../../Scale/Bool/Bool.sol";
@@ -82,6 +81,7 @@ import {JunctionCodec} from "../Junction/JunctionCodec.sol";
 import {NetworkIdCodec} from "../NetworkId/NetworkIdCodec.sol";
 import {AssetTransferFilterCodec} from "../AssetTransferFilter/AssetTransferFilterCodec.sol";
 import {HintCodec} from "../Hint/HintCodec.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {QueryId} from "../Types/QueryId.sol";
 import {U32} from "../../../Scale/Unsigned/U32.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
@@ -151,15 +151,27 @@ library InstructionCodec {
                     if (variant < 4) {
                         if (variant < 3) {
                             cursor += AssetsCodec.encodedSizeAt(data, cursor);
-                        } else {
-                            {
-                                (uint256 v, uint256 n) = Compact.decodeAt(
-                                    data,
-                                    cursor
-                                );
-                                UnsignedUtils.toU64(v);
-                                cursor += n;
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetsCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
                             }
+                        } else {
+                            cursor += Compact.encodedSizeAtBounded(
+                                data,
+                                cursor,
+                                8
+                            );
                             cursor += ResponseCodec.encodedSizeAt(data, cursor);
                             cursor += WeightCodec.encodedSizeAt(data, cursor);
                             if (Bool.decodeAt(data, cursor)) {
@@ -171,11 +183,74 @@ library InstructionCodec {
                             } else {
                                 ++cursor;
                             }
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    8
+                                );
+                                {
+                                    uint256 d0 = ResponseCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += ResponseCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                cursor += WeightCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                if (data[cursor] != 0x00) {
+                                    {
+                                        uint256 d1 = LocationCodec.depthAt(
+                                            data,
+                                            cursor + 1
+                                        );
+                                        if (d1 > fieldDepth) fieldDepth = d1;
+                                    }
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         }
                     } else {
                         if (variant < 5) {
                             cursor += AssetsCodec.encodedSizeAt(data, cursor);
                             cursor += LocationCodec.encodedSizeAt(data, cursor);
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetsCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += AssetsCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                {
+                                    uint256 d0 = LocationCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant < 6) {
                                 cursor += AssetsCodec.encodedSizeAt(
@@ -200,6 +275,34 @@ library InstructionCodec {
                                     if (count > MAX_INSTRUCTIONS_TO_DECODE)
                                         revert TooManyInstructions(count);
                                 }
+                                if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = AssetsCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    cursor += AssetsCodec.encodedSizeAt(
+                                        data,
+                                        cursor
+                                    );
+                                    {
+                                        uint256 d0 = LocationCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             } else {
                                 cursor += OriginKindCodec.encodedSizeAt(
                                     data,
@@ -221,65 +324,44 @@ library InstructionCodec {
                 } else {
                     if (variant < 10) {
                         if (variant < 8) {
-                            {
-                                (uint256 v, uint256 n) = Compact.decodeAt(
-                                    data,
-                                    cursor
-                                );
-                                UnsignedUtils.toU32(v);
-                                cursor += n;
-                            }
-                            {
-                                (uint256 v, uint256 n) = Compact.decodeAt(
-                                    data,
-                                    cursor
-                                );
-                                UnsignedUtils.toU32(v);
-                                cursor += n;
-                            }
-                            {
-                                (uint256 v, uint256 n) = Compact.decodeAt(
-                                    data,
-                                    cursor
-                                );
-                                UnsignedUtils.toU32(v);
-                                cursor += n;
-                            }
+                            cursor += Compact.encodedSizeAtBounded(
+                                data,
+                                cursor,
+                                4
+                            );
+                            cursor += Compact.encodedSizeAtBounded(
+                                data,
+                                cursor,
+                                4
+                            );
+                            cursor += Compact.encodedSizeAtBounded(
+                                data,
+                                cursor,
+                                4
+                            );
                         } else {
                             if (variant < 9) {
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
                             } else {
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
                             }
                         }
                     } else {
@@ -289,11 +371,43 @@ library InstructionCodec {
                                     data,
                                     cursor
                                 );
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = JunctionsCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             } else {
                                 cursor += QueryResponseInfoCodec.encodedSizeAt(
                                     data,
                                     cursor
                                 );
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = QueryResponseInfoCodec
+                                            .depthAt(data, cursor);
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             }
                         }
                     }
@@ -307,6 +421,32 @@ library InstructionCodec {
                                 cursor
                             );
                             cursor += LocationCodec.encodedSizeAt(data, cursor);
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetFilterCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += AssetFilterCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                {
+                                    uint256 d0 = LocationCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             cursor += AssetFilterCodec.encodedSizeAt(
                                 data,
@@ -323,6 +463,32 @@ library InstructionCodec {
                                 if (count > MAX_INSTRUCTIONS_TO_DECODE)
                                     revert TooManyInstructions(count);
                             }
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetFilterCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += AssetFilterCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                {
+                                    uint256 d0 = LocationCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         }
                     } else {
                         if (variant < 16) {
@@ -333,6 +499,32 @@ library InstructionCodec {
                             cursor += AssetsCodec.encodedSizeAt(data, cursor);
                             Bool.decodeAt(data, cursor);
                             ++cursor;
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetFilterCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += AssetFilterCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                {
+                                    uint256 d0 = AssetsCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant < 18) {
                                 cursor += AssetFilterCodec.encodedSizeAt(
@@ -357,6 +549,34 @@ library InstructionCodec {
                                     if (count > MAX_INSTRUCTIONS_TO_DECODE)
                                         revert TooManyInstructions(count);
                                 }
+                                if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = AssetFilterCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    cursor += AssetFilterCodec.encodedSizeAt(
+                                        data,
+                                        cursor
+                                    );
+                                    {
+                                        uint256 d0 = LocationCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             } else {
                                 cursor += QueryResponseInfoCodec.encodedSizeAt(
                                     data,
@@ -366,6 +586,30 @@ library InstructionCodec {
                                     data,
                                     cursor
                                 );
+                                if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = QueryResponseInfoCodec
+                                            .depthAt(data, cursor);
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    cursor += QueryResponseInfoCodec
+                                        .encodedSizeAt(data, cursor);
+                                    {
+                                        uint256 d0 = AssetFilterCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             }
                         }
                     }
@@ -377,6 +621,21 @@ library InstructionCodec {
                                 data,
                                 cursor
                             );
+                            if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant > 20) {
                                 {
@@ -406,15 +665,40 @@ library InstructionCodec {
                                     data,
                                     cursor
                                 );
-                            } else {
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
+                                if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = AssetsCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    cursor += AssetsCodec.encodedSizeAt(
                                         data,
                                         cursor
                                     );
-                                    UnsignedUtils.toU64(v);
-                                    cursor += n;
+                                    {
+                                        uint256 d0 = LocationCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
                                 }
+                            } else {
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    8
+                                );
                             }
                         }
                     }
@@ -425,19 +709,31 @@ library InstructionCodec {
                 if (variant < 32) {
                     if (variant < 28) {
                         if (variant < 27) {
-                            {
-                                (uint256 v, uint256 n) = Compact.decodeAt(
-                                    data,
-                                    cursor
-                                );
-                                UnsignedUtils.toU64(v);
-                                cursor += n;
-                            }
+                            cursor += Compact.encodedSizeAtBounded(
+                                data,
+                                cursor,
+                                8
+                            );
                             cursor += WeightCodec.encodedSizeAt(data, cursor);
                         }
                     } else {
                         if (variant < 30) {
                             cursor += AssetsCodec.encodedSizeAt(data, cursor);
+                            if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetsCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant < 31) {
                                 if (Bool.decodeAt(data, cursor)) {
@@ -448,6 +744,26 @@ library InstructionCodec {
                                     );
                                 } else {
                                     ++cursor;
+                                }
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    if (data[cursor] != 0x00) {
+                                        {
+                                            uint256 d1 = LocationCodec.depthAt(
+                                                data,
+                                                cursor + 1
+                                            );
+                                            if (d1 > fieldDepth)
+                                                fieldDepth = d1;
+                                        }
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
                                 }
                             } else {
                                 if (Bool.decodeAt(data, cursor)) {
@@ -477,33 +793,40 @@ library InstructionCodec {
                                     data,
                                     cursor
                                 );
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    cursor += Bytes.encodedSizeAt(data, cursor);
+                                    {
+                                        uint256 d0 = QueryResponseInfoCodec
+                                            .depthAt(data, cursor);
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             } else {
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
                                 cursor += Bytes.encodedSizeAt(data, cursor);
                                 cursor += Bytes.encodedSizeAt(data, cursor);
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
-                                {
-                                    (uint256 v, uint256 n) = Compact.decodeAt(
-                                        data,
-                                        cursor
-                                    );
-                                    UnsignedUtils.toU32(v);
-                                    cursor += n;
-                                }
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
+                                cursor += Compact.encodedSizeAtBounded(
+                                    data,
+                                    cursor,
+                                    4
+                                );
                             }
                         }
                     } else {
@@ -512,6 +835,21 @@ library InstructionCodec {
                                 data,
                                 cursor
                             );
+                            if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = QueryResponseInfoCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant > 36) {
                                 cursor += JunctionCodec.encodedSizeAt(
@@ -544,9 +882,54 @@ library InstructionCodec {
                                 if (count > MAX_INSTRUCTIONS_TO_DECODE)
                                     revert TooManyInstructions(count);
                             }
+                            if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                cursor += NetworkIdCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                {
+                                    uint256 d0 = JunctionsCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             cursor += AssetCodec.encodedSizeAt(data, cursor);
                             cursor += LocationCodec.encodedSizeAt(data, cursor);
+                            if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = AssetCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += AssetCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                {
+                                    uint256 d0 = LocationCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         }
                     } else {
                         if (variant < 44) {
@@ -562,6 +945,21 @@ library InstructionCodec {
                     if (variant < 49) {
                         if (variant < 47) {
                             cursor += LocationCodec.encodedSizeAt(data, cursor);
+                            if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = LocationCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant < 48) {
                                 cursor += WeightLimitCodec.encodedSizeAt(
@@ -577,11 +975,52 @@ library InstructionCodec {
                                 } else {
                                     ++cursor;
                                 }
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    cursor += WeightLimitCodec.encodedSizeAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (data[cursor] != 0x00) {
+                                        {
+                                            uint256 d1 = LocationCodec.depthAt(
+                                                data,
+                                                cursor + 1
+                                            );
+                                            if (d1 > fieldDepth)
+                                                fieldDepth = d1;
+                                        }
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             } else {
                                 cursor += AssetCodec.encodedSizeAt(
                                     data,
                                     cursor
                                 );
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        uint256 d0 = AssetCodec.depthAt(
+                                            data,
+                                            cursor
+                                        );
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             }
                         }
                     } else {
@@ -619,6 +1058,58 @@ library InstructionCodec {
                                 if (count > MAX_INSTRUCTIONS_TO_DECODE)
                                     revert TooManyInstructions(count);
                             }
+                            if (depth + 3 > MAX_XCM_DECODE_DEPTH) {
+                                uint256 end = cursor;
+                                uint256 fieldDepth;
+                                cursor = offset + 1;
+                                {
+                                    uint256 d0 = LocationCodec.depthAt(
+                                        data,
+                                        cursor
+                                    );
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                cursor += LocationCodec.encodedSizeAt(
+                                    data,
+                                    cursor
+                                );
+                                if (data[cursor] != 0x00) {
+                                    {
+                                        uint256 d1 = AssetTransferFilterCodec
+                                            .depthAt(data, cursor + 1);
+                                        if (d1 > fieldDepth) fieldDepth = d1;
+                                    }
+                                }
+                                if (Bool.decodeAt(data, cursor)) {
+                                    ++cursor;
+                                    cursor += AssetTransferFilterCodec
+                                        .encodedSizeAt(data, cursor);
+                                } else {
+                                    ++cursor;
+                                }
+                                Bool.decodeAt(data, cursor);
+                                ++cursor;
+                                {
+                                    (uint256 length0, uint256 p0) = Compact
+                                        .decodeAt(data, cursor);
+                                    p0 += cursor;
+                                    uint256 d0 = 1;
+                                    for (uint256 i0 = 0; i0 < length0; ++i0) {
+                                        uint256 e0 = 1 +
+                                            AssetTransferFilterCodec.depthAt(
+                                                data,
+                                                p0
+                                            );
+                                        if (e0 > d0) d0 = e0;
+                                        p0 += AssetTransferFilterCodec
+                                            .encodedSizeAt(data, p0);
+                                    }
+                                    if (d0 > fieldDepth) fieldDepth = d0;
+                                }
+                                if (depth + fieldDepth > MAX_XCM_DECODE_DEPTH)
+                                    revert XcmNestingTooDeep();
+                                cursor = end;
+                            }
                         } else {
                             if (variant < 51) {
                                 if (Bool.decodeAt(data, cursor)) {
@@ -644,6 +1135,26 @@ library InstructionCodec {
                                     if (count > MAX_INSTRUCTIONS_TO_DECODE)
                                         revert TooManyInstructions(count);
                                 }
+                                if (depth + 1 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    if (data[cursor] != 0x00) {
+                                        {
+                                            uint256 d1 = JunctionsCodec.depthAt(
+                                                data,
+                                                cursor + 1
+                                            );
+                                            if (d1 > fieldDepth)
+                                                fieldDepth = d1;
+                                        }
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
+                                }
                             } else {
                                 {
                                     (uint256 length, uint256 n) = Compact
@@ -657,6 +1168,36 @@ library InstructionCodec {
                                             cursor
                                         );
                                     }
+                                }
+                                if (depth + 2 > MAX_XCM_DECODE_DEPTH) {
+                                    uint256 end = cursor;
+                                    uint256 fieldDepth;
+                                    cursor = offset + 1;
+                                    {
+                                        (uint256 length0, uint256 p0) = Compact
+                                            .decodeAt(data, cursor);
+                                        p0 += cursor;
+                                        uint256 d0 = 1;
+                                        for (
+                                            uint256 i0 = 0;
+                                            i0 < length0;
+                                            ++i0
+                                        ) {
+                                            uint256 e0 = 1 +
+                                                HintCodec.depthAt(data, p0);
+                                            if (e0 > d0) d0 = e0;
+                                            p0 += HintCodec.encodedSizeAt(
+                                                data,
+                                                p0
+                                            );
+                                        }
+                                        if (d0 > fieldDepth) fieldDepth = d0;
+                                    }
+                                    if (
+                                        depth + fieldDepth >
+                                        MAX_XCM_DECODE_DEPTH
+                                    ) revert XcmNestingTooDeep();
+                                    cursor = end;
                                 }
                             }
                         }

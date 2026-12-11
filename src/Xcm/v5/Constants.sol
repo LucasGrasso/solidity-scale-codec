@@ -15,7 +15,7 @@ uint32 constant MAX_ASSET_TRANSFER_FILTERS = 6;
 uint32 constant MAX_PALLET_NAME_LEN = 48;
 /// @dev Maximum number of hints in a `SetHints` instruction: the number of `Hint` variants. `HintNumVariants` in staging-xcm.
 uint32 constant HINT_NUM_VARIANTS = 1;
-/// @dev Maximum nesting level of XCM programs when decoding; the outermost program is level 1. `MAX_XCM_DECODE_DEPTH` in staging-xcm.
+/// @dev Maximum decoding depth, counted as polkadot-sdk does: each `Xcm`, each list of types (even empty) and each `Junctions` other than `Here` adds a level. `MAX_XCM_DECODE_DEPTH` in staging-xcm.
 uint32 constant MAX_XCM_DECODE_DEPTH = 8;
 /// @dev Maximum number of instructions in an XCM program when decoding, including all nested programs. `MAX_INSTRUCTIONS_TO_DECODE` in staging-xcm.
 uint32 constant MAX_INSTRUCTIONS_TO_DECODE = 100;

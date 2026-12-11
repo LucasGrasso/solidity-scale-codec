@@ -51,22 +51,10 @@ library BodyPartCodec {
 
         if (variant > 0) {
             if (variant < 2) {
-                {
-                    (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                    UnsignedUtils.toU32(v);
-                    cursor += n;
-                }
+                cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
             } else {
-                {
-                    (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                    UnsignedUtils.toU32(v);
-                    cursor += n;
-                }
-                {
-                    (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                    UnsignedUtils.toU32(v);
-                    cursor += n;
-                }
+                cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
+                cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
             }
         }
 

@@ -13,8 +13,8 @@ import {
 } from "./Fungibility.sol";
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {AssetInstanceCodec} from "../AssetInstance/AssetInstanceCodec.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 
 /// @title SCALE Codec for `Fungibility`
 /// @notice SCALE-compliant encoder/decoder for the `Fungibility` type (`staging_xcm::v5::asset::Fungibility`).
@@ -52,9 +52,8 @@ library FungibilityCodec {
 
         if (variant < 1) {
             {
-                (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                UnsignedUtils.toU128(v);
-                if (v == 0) revert ZeroFungibleAmount();
+                uint256 n = Compact.encodedSizeAtBounded(data, cursor, 16);
+                if (n == 1 && data[cursor] == 0) revert ZeroFungibleAmount();
                 cursor += n;
             }
         } else {

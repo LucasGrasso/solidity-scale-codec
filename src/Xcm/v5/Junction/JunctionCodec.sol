@@ -20,12 +20,12 @@ import {
 } from "./Junction.sol";
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {Bool} from "../../../Scale/Bool/Bool.sol";
 import {NetworkIdCodec} from "../NetworkId/NetworkIdCodec.sol";
 import {U8} from "../../../Scale/Unsigned/U8.sol";
 import {BodyIdCodec} from "../BodyId/BodyIdCodec.sol";
 import {BodyPartCodec} from "../BodyPart/BodyPartCodec.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
 import {Address} from "../../../Scale/Address/Address.sol";
 
@@ -64,11 +64,7 @@ library JunctionCodec {
         if (variant < 5) {
             if (variant < 2) {
                 if (variant < 1) {
-                    {
-                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                        UnsignedUtils.toU32(v);
-                        cursor += n;
-                    }
+                    cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
                 } else {
                     if (Bool.decodeAt(data, cursor)) {
                         ++cursor;
@@ -86,11 +82,7 @@ library JunctionCodec {
                     } else {
                         ++cursor;
                     }
-                    {
-                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                        UnsignedUtils.toU64(v);
-                        cursor += n;
-                    }
+                    cursor += Compact.encodedSizeAtBounded(data, cursor, 8);
                 } else {
                     if (variant < 4) {
                         if (Bool.decodeAt(data, cursor)) {
@@ -111,11 +103,7 @@ library JunctionCodec {
         } else {
             if (variant < 7) {
                 if (variant < 6) {
-                    {
-                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                        UnsignedUtils.toU128(v);
-                        cursor += n;
-                    }
+                    cursor += Compact.encodedSizeAtBounded(data, cursor, 16);
                 } else {
                     {
                         uint8 v = U8.decodeAt(data, cursor);

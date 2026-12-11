@@ -65,4 +65,21 @@ library AssetIdCodec {
         }
         bytesRead = cursor - offset;
     }
+
+    /// @notice Returns the decoding levels that the `AssetId` at `offset` adds, as parity-scale-codec counts them
+    ///         for `MAX_XCM_DECODE_DEPTH`: one for each list and each boxed value on the deepest path. At most 1.
+    /// @dev The value must already be validated, e.g. by `encodedSizeAt`.
+    /// @param data The byte sequence containing the encoded `AssetId`.
+    /// @param offset The starting index in `data`.
+    /// @return depth The number of levels.
+    function depthAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 depth) {
+        uint256 cursor = offset;
+        {
+            uint256 d0 = LocationCodec.depthAt(data, cursor);
+            if (d0 > depth) depth = d0;
+        }
+    }
 }

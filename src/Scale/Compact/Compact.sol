@@ -5,6 +5,7 @@ import {LittleEndianU16} from "../../LittleEndian/LittleEndianU16.sol";
 import {LittleEndianU32} from "../../LittleEndian/LittleEndianU32.sol";
 import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
 import {BytesUtils} from "../../Utils/BytesUtils.sol";
+import {UnsignedUtils} from "../../Utils/UnsignedUtils.sol";
 
 /// @title Compact
 /// @notice SCALE Compact encoding for space-efficient unsigned integer representation
@@ -72,6 +73,62 @@ library Compact {
         }
 
         if (data.length < offset + size) revert OffsetOutOfBounds();
+    }
+
+    /// @notice Returns the size of the Compact at `offset` without decoding it, rejecting what `decodeAt` rejects
+    ///         and values that do not fit in `maxBytes` bytes (4 to 32).
+    /// @dev Canonical form is checked on the bytes: mode 0b01 needs a non-zero second byte, mode 0b10 a non-zero
+    ///      upper half, big mode a non-zero last byte (and at least 2^30 when it has 4 bytes). On failure it
+    ///      decodes, so the error is the same as `decodeAt` followed by `UnsignedUtils.toU<8*maxBytes>`.
+    /// @param data The byte sequence containing the Compact.
+    /// @param offset The index in `data` where the Compact starts.
+    /// @param maxBytes The width of the target type in bytes, from 4 to 32.
+    /// @return size The number of bytes that the Compact occupies.
+    function encodedSizeAtBounded(
+        bytes memory data,
+        uint256 offset,
+        uint256 maxBytes
+    ) internal pure returns (uint256 size) {
+        bool ok;
+        assembly ("memory-safe") {
+            let len := mload(data)
+            if lt(offset, len) {
+                let word := mload(add(add(data, 32), offset))
+                let header := shr(248, word)
+                switch and(header, 3)
+                case 0 {
+                    size := 1
+                    ok := 1
+                }
+                case 1 {
+                    size := 2
+                    ok := byte(1, word)
+                }
+                case 2 {
+                    size := 4
+                    ok := and(shr(224, word), 0xffff)
+                }
+                default {
+                    let m := add(shr(2, header), 4)
+                    size := add(m, 1)
+                    let msb := byte(m, word)
+                    ok := and(
+                        iszero(gt(m, maxBytes)),
+                        and(gt(msb, 0), or(gt(m, 4), gt(msb, 0x3f)))
+                    )
+                }
+                if gt(add(offset, size), len) {
+                    ok := 0
+                }
+            }
+        }
+        if (!ok) {
+            (uint256 value, ) = decodeAt(data, offset);
+            revert UnsignedUtils.NumberTooLarge(
+                value,
+                (uint256(1) << (maxBytes * 8)) - 1
+            );
+        }
     }
 
     ///@notice Decodes a uint256 value from SCALE Compact format

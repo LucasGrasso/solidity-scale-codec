@@ -81,8 +81,8 @@ type Config = {
 type Rule = {
   type: string;
   variant?: string;
-  field: string;
-  rule: "nonZero" | "maxLength" | "ordered" | "nesting" | "range";
+  field?: string;
+  rule: "nonZero" | "maxLength" | "ordered" | "nesting" | "range" | "boxed";
   limit?: string;
   min?: number;
   max?: number;
@@ -98,6 +98,40 @@ type Rules = { limitErrors: Record<string, string>; rules: Rule[] };
 
 const config: Config = readJson("config.json");
 const rules: Rules = readJson("rules.json");
+
+// Required keys of each rule, checked on load so that a missing key fails here and not in the output.
+const RULE_KEYS: Record<Rule["rule"], (keyof Rule)[]> = {
+  nonZero: ["field", "error"],
+  maxLength: ["field", "limit"],
+  ordered: ["field", "hook", "hookFile", "error"],
+  nesting: ["field", "maxDepth", "depthError", "maxTotal"],
+  range: ["field"],
+  boxed: [],
+};
+for (const r of rules.rules) {
+  const required = RULE_KEYS[r.rule];
+  if (!required)
+    throw new Error(`rules.json: unknown rule "${r.rule}" on ${r.type}`);
+  for (const key of ["type", "source", ...required] as (keyof Rule)[])
+    if (r[key] === undefined)
+      throw new Error(
+        `rules.json: the ${r.rule} rule on ${r.type} needs "${key}"`,
+      );
+  if (r.rule === "range" && r.min === undefined && r.max === undefined)
+    throw new Error(
+      `rules.json: the range rule on ${r.type} needs "min" or "max"`,
+    );
+}
+
+/**
+ * Every rule, limit error and config entry must apply to something: a typo, or a field renamed in
+ * newer metadata, would otherwise drop a check without any error. Checked after the models are built.
+ */
+const used = new Set<unknown>();
+const use = <T>(x: T): T => {
+  used.add(x);
+  return x;
+};
 const limits: Record<string, number> = readJson("limits.json");
 
 type RawField = {
@@ -181,7 +215,8 @@ type Model = {
   repr: "struct" | "payload" | "plain" | "counted";
   fields: Field[]; // struct
   variants: Variant[]; // payload, plain
-  counted?: { item: Model; max: number }; // counted
+  /** `boxed`: each `X<k>` holds its items behind an `Arc`, which adds a decoding level. */
+  counted?: { item: Model; max: number; boxed: boolean }; // counted
   /** For the item type of a nesting list (`Instruction`): the container and its rule. */
   nesting?: { container: Model; rule: Rule };
 };
@@ -211,6 +246,7 @@ function limit(name: string): Limit {
   if (!constant)
     throw new Error(`limit ${name} has no entry in config.json "constants"`);
   const error = rules.limitErrors[name];
+  if (error) use(`limitErrors.${name}`);
   return { constant, value, error: error ? parseError(error) : undefined };
 }
 
@@ -219,9 +255,11 @@ function rulesFor(
   variant: string | undefined,
   field: string,
 ) {
-  return rules.rules.filter(
-    (r) => r.type === typePath && r.variant === variant && r.field === field,
-  );
+  return rules.rules
+    .filter(
+      (r) => r.type === typePath && r.variant === variant && r.field === field,
+    )
+    .map(use);
 }
 
 const lib = (name: string, file: string): Lib => ({ name, file });
@@ -275,6 +313,7 @@ function kindOf(
     if (!cfg)
       throw new Error(`${where}: unmapped type ${p}. Add it to config.json.`);
     if (cfg.inline) {
+      use(`types.${p}`);
       if (def.tag !== "composite" || def.value.length !== 1)
         throw new Error(`${p}: only single-field structs can be inlined`);
       return kindOf(def.value[0].type, {}, where, {
@@ -312,6 +351,7 @@ function kindOf(
         inner.tag === "primitive" ? /^u(\d+)$/.exec(inner.value.tag) : null;
       if (m) {
         const user = config.userTypes[ctx.typeName ?? ""];
+        if (user) use(`userTypes.${ctx.typeName}`);
         if (user && user.underlying !== `uint${m[1]}`)
           throw new Error(`${where}: ${ctx.typeName} is not a uint${m[1]}`);
         return {
@@ -371,6 +411,12 @@ function fieldsOf(
   where: string,
   nestingItem?: Model,
 ): Field[] {
+  const keys = raw.map((f, i) => f.name ?? String(i));
+  for (const key of Object.keys(cfgs ?? {}))
+    if (!keys.includes(key))
+      throw new Error(
+        `config.json: ${where} has no field "${key}" (fields: ${keys.join(", ")})`,
+      );
   return raw.map((f, i) => {
     const key = f.name ?? String(i);
     const fc = cfgs?.[key] ?? {};
@@ -384,7 +430,28 @@ function fieldsOf(
     const field: Field = { name, docs: fc.docs ?? docsOf(f.docs), kind };
     if (kind.tag === "option")
       field.hasName = fc.hasName ?? `has${upperFirst(name)}`;
+    // Items of a tuple take their rules from `<field>.<index>`, e.g. "0.1".
+    const tuple =
+      kind.tag === "tuple"
+        ? kind
+        : kind.tag === "option" && kind.inner.tag === "tuple"
+          ? kind.inner
+          : undefined;
+    tuple?.items.forEach((item, j) => {
+      for (const r of rulesFor(typePath, variant, `${key}.${j}`)) {
+        if (r.rule === "range") Object.assign(item, { min: r.min, max: r.max });
+        else if (r.rule === "nonZero") item.nonZero = parseError(r.error!);
+        else
+          throw new Error(
+            `${where}.${key}.${j}: ${r.rule} is not supported on tuple items`,
+          );
+      }
+    });
     for (const r of rulesFor(typePath, variant, key)) {
+      if (tuple && (r.rule === "range" || r.rule === "nonZero"))
+        throw new Error(
+          `${where}.${key}: put the ${r.rule} rule on a tuple item, e.g. "${key}.0"`,
+        );
       if (r.rule === "range") Object.assign(field, { min: r.min, max: r.max });
       else if (r.rule === "nonZero") field.nonZero = parseError(r.error!);
       else if (r.rule === "maxLength") {
@@ -408,6 +475,7 @@ function countedItem(
   variants: RawVariant[],
 ): { item: number; max: number } | undefined {
   let item: number | undefined;
+  if (variants.some((v, i) => v.index !== i)) return undefined;
   for (const v of variants) {
     if (v.index === 0) {
       if (v.fields.length) return undefined;
@@ -440,11 +508,23 @@ function modelOf(typePath: string): Model {
     nesting: pendingNesting.get(typePath),
   };
   models.set(typePath, model);
+  use(`types.${typePath}`);
+  if (t.def.tag === "variant") {
+    const names = (t.def.value as RawVariant[]).map((v) => v.name);
+    for (const key of Object.keys(cfg.variants ?? {}))
+      if (!names.includes(key))
+        throw new Error(`config.json: ${cfg.name} has no variant "${key}"`);
+  } else if (cfg.variants)
+    throw new Error(`config.json: ${cfg.name} is not an enum`);
+  const boxed = rules.rules.find(
+    (r) => r.type === typePath && r.rule === "boxed",
+  );
 
   if (t.def.tag === "composite") {
     const nesting = rules.rules.find(
       (r) => r.type === typePath && r.rule === "nesting",
     );
+    if (nesting) use(nesting);
     if (nesting) {
       // Mark the item type before building it, so that its fields of this type become back edges.
       const seq = lookup[t.def.value[0].type];
@@ -471,7 +551,11 @@ function modelOf(typePath: string): Model {
       const item = kindOf(counted.item, {}, cfg.name, {});
       if (item.tag !== "ref")
         throw new Error(`${typePath}: counted items must be types`);
-      model.counted = { item: item.model, max: counted.max };
+      model.counted = {
+        item: item.model,
+        max: counted.max,
+        boxed: !!(boxed && use(boxed)),
+      };
     } else {
       model.repr = raw.every((v) => v.fields.length === 0)
         ? "plain"
@@ -799,9 +883,181 @@ function bare(
   return false;
 }
 const startsBare = (fields: Field[]) =>
-  fields.length === 0 || bare(fields[0].kind, fields[0], "first");
+  fields.length > 0 && bare(fields[0].kind, fields[0], "first");
 const endsBare = (fields: Field[]) =>
   fields.length > 0 && bare(fields.at(-1)!.kind, fields.at(-1)!, "last");
+
+// ---------------------------------------------------------------- decoding depth
+//
+// polkadot-sdk decodes XCM with a depth limit (`decode_all_with_depth_limit(MAX_XCM_DECODE_DEPTH)`).
+// parity-scale-codec 3.7 adds a level for each `Vec` of non-primitive items (`decode_vec_from_items`)
+// and each `Box`/`Rc`/`Arc` (`decode_wrapped`); byte vectors, arrays, options and enums add none.
+// So every `Xcm`, every list here (their items are types), and every boxed value (`boxed` in
+// rules.json) adds one. A list adds its level even when empty.
+
+const isNestingContainer = (m: Model) =>
+  rules.rules.some((r) => r.type === m.path && r.rule === "nesting");
+const depthMemo = new Map<Model, number>();
+
+/** The most levels a value of `m` can add. Programs (`Xcm`, `Instruction`) are checked by the nesting functions. */
+function modelDepth(m: Model): number {
+  if (m.nesting || isNestingContainer(m)) return 0;
+  const memo = depthMemo.get(m);
+  if (memo !== undefined) return memo;
+  let d = 0;
+  if (m.repr === "counted") {
+    d = (m.counted!.boxed ? 1 : 0) + modelDepth(m.counted!.item);
+  } else {
+    for (const f of [...m.fields, ...m.variants.flatMap((v) => v.fields)])
+      d = Math.max(d, kindDepth(f.kind));
+  }
+  depthMemo.set(m, d);
+  return d;
+}
+
+function kindDepth(k: Kind): number {
+  switch (k.tag) {
+    case "list":
+      return 1 + modelDepth(k.item);
+    case "ref":
+      return modelDepth(k.model);
+    case "option":
+      return kindDepth(k.inner);
+    case "tuple":
+      return Math.max(0, ...k.items.map((i) => kindDepth(i.kind)));
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Statements that raise `target` to the levels that the value at `at` adds. The value must have
+ * been validated already, so these only walk it.
+ */
+function depthStmts(
+  k: Kind,
+  at: string,
+  target: string,
+  ctx: Ctx,
+  level = 0,
+): string[] {
+  if (kindDepth(k) === 0) return [];
+  const x = `d${level}`;
+  switch (k.tag) {
+    case "ref":
+      ctx.imp.codec(k.model);
+      return [
+        `{`,
+        `uint256 ${x} = ${codecName(k.model)}.depthAt(data, ${at});`,
+        `if (${x} > ${target}) ${target} = ${x};`,
+        `}`,
+      ];
+    case "list": {
+      // A list adds one level even when it is empty.
+      if (modelDepth(k.item) === 0)
+        return [`if (${target} < 1) ${target} = 1;`];
+      const ic = codecName(k.item);
+      ctx.imp.codec(k.item);
+      ctx.imp.lib(LIBS.Compact);
+      return [
+        `{`,
+        `(uint256 length${level}, uint256 p${level}) = Compact.decodeAt(data, ${at});`,
+        `p${level} += ${at};`,
+        `uint256 ${x} = 1;`,
+        `for (uint256 i${level} = 0; i${level} < length${level}; ++i${level}) {`,
+        `uint256 e${level} = 1 + ${ic}.depthAt(data, p${level});`,
+        `if (e${level} > ${x}) ${x} = e${level};`,
+        `p${level} += ${ic}.encodedSizeAt(data, p${level});`,
+        `}`,
+        `if (${x} > ${target}) ${target} = ${x};`,
+        `}`,
+      ];
+    }
+    case "option":
+      return [
+        `if (data[${at}] != 0x00) {`,
+        ...depthStmts(k.inner, `${at} + 1`, target, ctx, level + 1),
+        `}`,
+      ];
+    default:
+      throw new Error(
+        `${ctx.model.path}: decoding depth of a ${k.tag} is not supported`,
+      );
+  }
+}
+
+/** Walks `fields` from `cursor`, raising `depth`; stops after the last field that can add levels. */
+function fieldsDepthStmts(
+  fields: Field[],
+  ctx: Ctx,
+  target = "depth",
+): string[] {
+  const last = fields.findLastIndex((f) => kindDepth(f.kind) > 0);
+  const out: string[] = [];
+  // Walks without the nesting checks: those already ran when the fields were sized.
+  const walk: Ctx = { model: ctx.model, imp: ctx.imp };
+  fields.slice(0, last + 1).forEach((f, i) => {
+    out.push(...depthStmts(f.kind, "cursor", target, walk));
+    if (i < last) out.push(...skipStmts(f, walk));
+  });
+  return out;
+}
+
+/** `depthAt` for a type whose values can add decoding levels; empty otherwise. */
+function depthAtFn(m: Model, imp: Imports): string {
+  if (modelDepth(m) === 0) return "";
+  const ctx: Ctx = { model: m, imp };
+  let body: string;
+  if (m.repr === "struct") {
+    body = `uint256 cursor = offset;\n${fieldsDepthStmts(m.fields, ctx).join("\n")}`;
+  } else if (m.repr === "counted") {
+    if (modelDepth(m.counted!.item) > 0)
+      throw new Error(
+        `${m.path}: decoding depth of counted items is not supported`,
+      );
+    // `Here` holds nothing; `X1` to `X8` hold their items behind an `Arc`.
+    body = `if (data[offset] != 0x00) depth = 1;`;
+  } else {
+    const branches = m.variants
+      .filter((v) => !v.reserved && v.fields.some((f) => kindDepth(f.kind) > 0))
+      .map(
+        (v) =>
+          `if (variant == ${v.index}) {\n${fieldsDepthStmts(v.fields, ctx).join("\n")}\n}`,
+      );
+    body = `uint8 variant = uint8(data[offset]);\nuint256 cursor = offset + 1;\n${branches.join(" else ")}`;
+  }
+  return `/// @notice Returns the decoding levels that the \`${m.cfg.name}\` at \`offset\` adds, as parity-scale-codec counts them
+    ///         for \`MAX_XCM_DECODE_DEPTH\`: one for each list and each boxed value on the deepest path. At most ${modelDepth(m)}.
+    /// @dev The value must already be validated, e.g. by \`encodedSizeAt\`.
+    /// @param data The byte sequence containing the encoded \`${m.cfg.name}\`.
+    /// @param offset The starting index in \`data\`.
+    /// @return depth The number of levels.
+    function depthAt(bytes memory data, uint256 offset) internal pure returns (uint256 depth) {
+        ${body}
+    }`;
+}
+
+/**
+ * In a nesting item (`Instruction`), after a variant's fields are sized: checks that they do not go
+ * past the depth limit. The exact walk only runs when the variant's deepest possible value could,
+ * so shallow programs pay one comparison per instruction.
+ */
+function variantDepthGuard(v: Variant, ctx: Ctx): string[] {
+  const most = Math.max(0, ...v.fields.map((f) => kindDepth(f.kind)));
+  if (most === 0) return [];
+  const rule = ctx.model.nesting!.rule;
+  const max = limit(rule.maxDepth!).constant.name;
+  return [
+    `if (depth + ${most} > ${max}) {`,
+    `uint256 end = cursor;`,
+    `uint256 fieldDepth;`,
+    `cursor = offset + 1;`,
+    ...fieldsDepthStmts(v.fields, ctx, "fieldDepth"),
+    `if (depth + fieldDepth > ${max}) ${revert(parseError(rule.depthError!), "", "")}`,
+    `cursor = end;`,
+    `}`,
+  ];
+}
 
 const advance = (n: number) => (n === 1 ? `++cursor;` : `cursor += ${n};`);
 
@@ -837,14 +1093,31 @@ function skipStmts(f: Field, ctx: Ctx): string[] {
         const checks = field.nonZero
           ? [`if (v == 0) ${revert(field.nonZero, payloadErr, "")}`]
           : [];
-        if (k.bits === 256 && !checks.length)
+        const ranged = field.min !== undefined || field.max !== undefined;
+        if (k.bits === 256 && !checks.length && !ranged)
           return [`cursor += Compact.encodedSizeAt(data, cursor);`];
+        // Sizes without decoding: canonical form and range are checked on the bytes. Zero has one canonical
+        // encoding, the byte 0x00.
+        if (k.bits >= 32 && k.bits < 256 && !ranged) {
+          if (!checks.length)
+            return [
+              `cursor += Compact.encodedSizeAtBounded(data, cursor, ${k.bits / 8});`,
+            ];
+          return [
+            `{`,
+            `uint256 n = Compact.encodedSizeAtBounded(data, cursor, ${k.bits / 8});`,
+            `if (n == 1 && data[cursor] == 0) ${revert(field.nonZero!, payloadErr, "")}`,
+            `cursor += n;`,
+            `}`,
+          ];
+        }
         // Decodes so that values outside the field's range are rejected, as the reference decoder does.
         if (k.bits !== 256) imp.lib(LIBS.UnsignedUtils);
         return [
           `{`,
           `(uint256 v, uint256 n) = Compact.decodeAt(data, cursor);`,
           ...(k.bits === 256 ? [] : [`UnsignedUtils.toU${k.bits}(v);`]),
+          ...rangeCheck(field, "v", payloadErr),
           ...checks,
           `cursor += n;`,
           `}`,
@@ -855,12 +1128,14 @@ function skipStmts(f: Field, ctx: Ctx): string[] {
         if (!k.max) return [`cursor += Bytes.encodedSizeAt(data, cursor);`];
         imp.lib(LIBS.Compact);
         imp.constant(k.max);
+        // Decodes the length once; the bounds check is the one `Bytes.encodedSizeAt` makes.
         return [
           `{`,
-          `(uint256 length, ) = Compact.decodeAt(data, cursor);`,
+          `(uint256 length, uint256 n) = Compact.decodeAt(data, cursor);`,
           `if (length > ${k.max.constant.name}) ${revert(k.max.error, payloadErr, "length")}`,
+          `cursor += n + length;`,
           `}`,
-          `cursor += Bytes.encodedSizeAt(data, cursor);`,
+          `if (cursor > data.length) revert Bytes.InvalidBytesLength();`,
         ];
       }
       case "list":
@@ -1021,6 +1296,7 @@ function decodeStmts(
         return [
           `{`,
           `(uint256 v, uint256 n) = Compact.decodeAt(${src}, cursor);`,
+          ...rangeCheck(field, "v", payloadErr),
           ...checks,
           `${target} = ${value};`,
           `cursor += n;`,
@@ -1259,7 +1535,7 @@ function ${m.cfg.structConstructor}(${params.join(", ")}) pure returns (${name} 
     fns.push(
       decodeFns(
         m,
-        `if (!(offset < data.length)) revert ${err.length(m)}();
+        `${m.fields.length ? `if (!(offset < data.length)) revert ${err.length(m)}();` : ""}
         uint256 cursor = offset;
         ${decode.join("\n")}
         bytesRead = cursor - offset;`,
@@ -1267,6 +1543,8 @@ function ${m.cfg.structConstructor}(${params.join(", ")}) pure returns (${name} 
     );
   }
   if (usedInLists.has(m)) fns.push(encodeArrayFn(m, ci));
+  const depthFn = depthAtFn(m, ci);
+  if (depthFn) fns.push(depthFn);
   const codec = `${CODEC_DOCS(m)}
 library ${codecName(m)} {
     ${errors.render()}
@@ -1453,6 +1731,8 @@ library ${codecName(m)} {
         ${v} = ${name}({count: count, items: items});
         bytesRead = cursor - offset;`,
     )}
+
+    ${depthAtFn(m, ci)}
 }`;
   return finish(m, ti, body, ci, codec);
 }
@@ -1607,7 +1887,10 @@ function ${fn}(${v.params} memory params) pure returns (${name} memory) {
     for (const f of v.fields) collectFieldErrors(f, errors, payloadErr);
   const ctx: Ctx = { model: m, imp: ci, counting: !!m.nesting };
   const tree = branchTree(
-    leavesOf(m, (v) => v.fields.flatMap((f) => skipStmts(f, ctx))),
+    leavesOf(m, (v) => [
+      ...v.fields.flatMap((f) => skipStmts(f, ctx)),
+      ...(ctx.counting ? variantDepthGuard(v, ctx) : []),
+    ]),
     "variant",
   );
 
@@ -1675,6 +1958,8 @@ function ${fn}(${v.params} memory params) pure returns (${name} memory) {
     }`);
   }
   if (usedInLists.has(m)) fns.push(encodeArrayFn(m, ci));
+  const depthFn = depthAtFn(m, ci);
+  if (depthFn) fns.push(depthFn);
   fns.push(`function _assertVariant(${name} memory ${n}, ${enumName} expected) private pure {
         if (${n}.variant != expected) revert ${err.variant(m)}(uint8(${n}.variant));
     }`);
@@ -1842,7 +2127,8 @@ async function write(file: string, source: string) {
   console.log(`• Generated ${file}`);
 }
 
-for (const [file, source] of emitConstants()) await write(file, source);
+// Emit everything before writing anything, so that a failed check leaves src untouched.
+const outputs = new Map<string, string>(emitConstants());
 for (const m of models.values()) {
   if (!m.cfg.generate) continue;
   const out =
@@ -1853,6 +2139,30 @@ for (const m of models.values()) {
         : m.repr === "counted"
           ? emitCounted(m)
           : emitPayload(m);
-  await write(typeFile(m), out.type);
-  await write(codecFile(m), out.codec);
+  outputs.set(typeFile(m), out.type);
+  outputs.set(codecFile(m), out.codec);
 }
+{
+  const unused = [
+    ...rules.rules
+      .filter((r) => !used.has(r))
+      .map(
+        (r) =>
+          `rules.json: the ${r.rule} rule on ${r.type}${r.variant ? `::${r.variant}` : ""}${r.field ? `.${r.field}` : ""}`,
+      ),
+    ...Object.keys(rules.limitErrors)
+      .filter((k) => !k.startsWith("$") && !used.has(`limitErrors.${k}`))
+      .map((k) => `rules.json: limitErrors.${k}`),
+    ...Object.keys(config.types)
+      .filter((k) => !used.has(`types.${k}`))
+      .map((k) => `config.json: types.${k}`),
+    ...Object.keys(config.userTypes)
+      .filter((k) => !used.has(`userTypes.${k}`))
+      .map((k) => `config.json: userTypes.${k}`),
+  ];
+  if (unused.length)
+    throw new Error(
+      `These entries apply to nothing. Fix or remove them:\n  ${unused.join("\n  ")}`,
+    );
+}
+for (const [file, source] of outputs) await write(file, source);

@@ -388,6 +388,39 @@ contract DecodeStrictnessTest is Test {
         wrapper.xcmSize(data);
     }
 
+    // Decoding depth as polkadot-sdk counts it (`VersionedXcm::decode_all_with_depth_limit`): every
+    // Xcm, every list of types (even empty) and every non-`Here` Junctions (an `Arc`) adds a level.
+    // Each case was decided by staging-xcm 22.0.0: `<name><levels of Xcm nesting>`.
+    function testDepthCountsListsAndJunctionsLikeRust() public {
+        _assertDecodes(hex"0416041604160416041604160416040b00"); // descendHere8
+        _assertDecodes(hex"041604160416041604160416040000"); // withdrawEmpty7
+        _assertDecodes(hex"04160416041604160416041604000400000004"); // withdrawHere7
+        _assertDecodes(hex"04160416041604160416040004000100040004"); // withdrawX1_6
+        _assertDecodes(hex"04160416041604160431000000000400000400010004000400"); // transfer5
+        _assertDecodes(hex"0416041604160416041604160416040304000000010000"); // querierHere8
+        _assertDecodes(hex"0416041604160416041604160403040400000000"); // palletsEmpty7
+        _assertTooDeep(hex"0416041604160416041604160416040b010004"); // descendX1_8
+        _assertTooDeep(hex"0416041604160416041604160416040000"); // withdrawEmpty8
+        _assertTooDeep(hex"041604160416041604160416040004000100040004"); // withdrawX1_7
+        _assertTooDeep(
+            hex"041604160416041604160431000000000400000400010004000400"
+        ); // transfer6
+        _assertTooDeep(hex"04160416041604160416041604160403040000000100010004"); // querierX1_8
+        _assertTooDeep(hex"04160416041604160416041604160403040400000000"); // palletsEmpty8
+    }
+
+    function _assertDecodes(bytes memory data) internal view {
+        assertEq(wrapper.xcm(data), data.length);
+        assertEq(wrapper.xcmSize(data), data.length);
+    }
+
+    function _assertTooDeep(bytes memory data) internal {
+        vm.expectRevert(InstructionCodec.XcmNestingTooDeep.selector);
+        wrapper.xcm(data);
+        vm.expectRevert(InstructionCodec.XcmNestingTooDeep.selector);
+        wrapper.xcmSize(data);
+    }
+
     // A lone instruction counts as part of a level 1 program.
     function testNestingLimitOnSingleInstruction() public {
         assertGt(wrapper.instruction(abi.encodePacked(hex"16", _nested(7))), 0);

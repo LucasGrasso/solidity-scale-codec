@@ -48,36 +48,22 @@ library PalletInfoCodec {
         uint256 offset
     ) internal pure returns (uint256) {
         uint256 cursor = offset;
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
         {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU32(v);
-            cursor += n;
-        }
-        {
-            (uint256 length, ) = Compact.decodeAt(data, cursor);
+            (uint256 length, uint256 n) = Compact.decodeAt(data, cursor);
             if (length > MAX_PALLET_NAME_LEN) revert PalletNameTooLong(length);
+            cursor += n + length;
         }
-        cursor += Bytes.encodedSizeAt(data, cursor);
+        if (cursor > data.length) revert Bytes.InvalidBytesLength();
         {
-            (uint256 length, ) = Compact.decodeAt(data, cursor);
+            (uint256 length, uint256 n) = Compact.decodeAt(data, cursor);
             if (length > MAX_PALLET_NAME_LEN) revert PalletNameTooLong(length);
+            cursor += n + length;
         }
-        cursor += Bytes.encodedSizeAt(data, cursor);
-        {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU32(v);
-            cursor += n;
-        }
-        {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU32(v);
-            cursor += n;
-        }
-        {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU32(v);
-            cursor += n;
-        }
+        if (cursor > data.length) revert Bytes.InvalidBytesLength();
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
 
         return cursor - offset;
     }

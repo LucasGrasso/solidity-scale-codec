@@ -14,9 +14,9 @@ import {
 } from "./NetworkId.sol";
 import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
 import {U64} from "../../../Scale/Unsigned/U64.sol";
+import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 
 /// @title SCALE Codec for `NetworkId`
 /// @notice SCALE-compliant encoder/decoder for the `NetworkId` type (`staging_xcm::v5::junction::NetworkId`).
@@ -64,11 +64,7 @@ library NetworkIdCodec {
                 revert InvalidNetworkIdVariant(variant);
             } else {
                 if (variant < 8) {
-                    {
-                        (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-                        UnsignedUtils.toU64(v);
-                        cursor += n;
-                    }
+                    cursor += Compact.encodedSizeAtBounded(data, cursor, 8);
                 }
             }
         }

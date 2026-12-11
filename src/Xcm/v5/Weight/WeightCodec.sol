@@ -35,16 +35,8 @@ library WeightCodec {
         uint256 offset
     ) internal pure returns (uint256) {
         uint256 cursor = offset;
-        {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU64(v);
-            cursor += n;
-        }
-        {
-            (uint256 v, uint256 n) = Compact.decodeAt(data, cursor);
-            UnsignedUtils.toU64(v);
-            cursor += n;
-        }
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 8);
+        cursor += Compact.encodedSizeAtBounded(data, cursor, 8);
 
         return cursor - offset;
     }

@@ -199,6 +199,36 @@ library AssetTransferFilterCodec {
         }
     }
 
+    /// @notice Returns the decoding levels that the `AssetTransferFilter` at `offset` adds, as parity-scale-codec counts them
+    ///         for `MAX_XCM_DECODE_DEPTH`: one for each list and each boxed value on the deepest path. At most 2.
+    /// @dev The value must already be validated, e.g. by `encodedSizeAt`.
+    /// @param data The byte sequence containing the encoded `AssetTransferFilter`.
+    /// @param offset The starting index in `data`.
+    /// @return depth The number of levels.
+    function depthAt(
+        bytes memory data,
+        uint256 offset
+    ) internal pure returns (uint256 depth) {
+        uint8 variant = uint8(data[offset]);
+        uint256 cursor = offset + 1;
+        if (variant == 0) {
+            {
+                uint256 d0 = AssetFilterCodec.depthAt(data, cursor);
+                if (d0 > depth) depth = d0;
+            }
+        } else if (variant == 1) {
+            {
+                uint256 d0 = AssetFilterCodec.depthAt(data, cursor);
+                if (d0 > depth) depth = d0;
+            }
+        } else if (variant == 2) {
+            {
+                uint256 d0 = AssetFilterCodec.depthAt(data, cursor);
+                if (d0 > depth) depth = d0;
+            }
+        }
+    }
+
     function _assertVariant(
         AssetTransferFilter memory assetTransferFilter,
         AssetTransferFilterVariant expected
