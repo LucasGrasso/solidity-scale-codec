@@ -53,7 +53,16 @@ If XCM encoding changes, regenerate this file and update corresponding test file
 
 ## Differential Tests
 
-`test/Xcm/Differential.t.sol` reads random XCM values from `test/fixtures/xcm_random.json`. For each one it checks that Solidity re-encodes the reference bytes exactly, and that the `as*` helpers return each field's reference value. It covers every `Instruction`, `Junction`, `NetworkId` and `Response` variant, plus whole programs. It also checks that two-element asset lists are accepted or rejected as the reference implementation does: a fixed table that isolates each compared field, plus random near-identical pairs. The `as*` helpers of other types are not checked this way.
+The differential tests read random XCM values from `test/fixtures/xcm_random.json`, all generated and checked by the reference implementation:
+
+| Test                                      | Sections                                                                                                                                              | What it checks                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/Xcm/Differential.t.sol`             | `instructions`, `junctions`, `networkIds`, `responses`, `programs`, `assetLists`                                                                      | Solidity re-encodes the reference bytes exactly, and the `as*` helpers return each field's reference value. Two-element asset lists are accepted or rejected as the reference does.                                                                                                                                                            |
+| `test/Xcm/DifferentialEnums.t.sol`        | `xcmErrors`, `assetInstances`, `fungibilities`, `wildAssets`, `assetFilters`, `assetTransferFilters`, `bodyIds`, `bodyParts`, `hints`, `weightLimits` | The same, for the enums nested in instructions, whose payloads are opaque elsewhere. Also rebuilds each value with its constructor.                                                                                                                                                                                                            |
+| `test/Xcm/DifferentialConstructors.t.sol` | `instructions`, `junctions`, `networkIds`, `responses`                                                                                                | `constructor(asVariant(decode(bytes)))` encodes back to the reference bytes, for every variant.                                                                                                                                                                                                                                                |
+| `test/Xcm/DifferentialLimits.t.sol`       | `limits`, `depth`                                                                                                                                     | Programs below, at and above `MAX_ITEMS_IN_ASSETS`, `MaxAssetTransferFilters` and `HintNumVariants`, and 28 instruction shapes nested up to one level past the depth limit. Sizing and decoding agree with the reference verdict and reject with the limit's error. The encoders accept the value at each list limit and reject one more item. |
+
+Each case of `limits` and `depth` carries a program and `[accepted, label]`, where `accepted` is the reference verdict with the on-chain depth limit. Each case of the other sections carries the wire encoding and each named field in a fixed form: its standalone SCALE encoding, wrapped as `Vec<u8>`. The `limits` and `depth` cases do not depend on the seed.
 
 Regenerate the committed fixtures with the fixed default seed:
 
@@ -69,7 +78,7 @@ cargo run --release --locked -- random 12345 > ../test/fixtures/xcm_random.json
 
 Don't commit fixtures generated with another seed: CI expects the default one.
 
-When adding a variant, update `src/random.rs` and the field readers in `Differential.t.sol`.
+When adding a variant, update `src/random.rs` and the field readers in the differential tests.
 
 ## Verification
 

@@ -121,6 +121,12 @@ xcm_error_lock_error 1f
 xcm_error_no_permission 20
 xcm_error_unanchored 21
 xcm_error_not_depositable 22
+xcm_error_too_many_assets 23
+xcm_error_unhandled_xcm_version 24
+xcm_error_weight_limit_reached 253088
+xcm_error_barrier 26
+xcm_error_weight_not_computable 27
+xcm_error_exceeds_stack_limit 28
 instruction_withdraw_asset 0000
 instruction_reserve_asset_deposited 0100
 instruction_receive_teleported_asset 0200

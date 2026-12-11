@@ -1,12 +1,13 @@
 // Unit tests of the generator, independent of the XCM project's rules.
 // Run with: node --test codegen/scale/test
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Generator, Project } from "../index.ts";
+import { SolidityWriter } from "../output/writer.ts";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -94,4 +95,15 @@ test("fails on a referenced type that is not mapped", () => {
     },
   });
   assert.throws(() => new Generator(p).generate(), /unmapped type/);
+});
+
+test("reproduces the committed XCM codecs", async () => {
+  const xcm = Project.load(path.join(root, "codegen/xcm/generate.ts"), root);
+  const files = new Generator(xcm).generate();
+  assert.ok(files.size > 40, `only ${files.size} files`);
+  const writer = new SolidityWriter(root);
+  for (const [file, source] of files) {
+    const committed = readFileSync(path.join(root, file), "utf-8");
+    assert.equal(await writer.format(file, source), committed, file);
+  }
 });

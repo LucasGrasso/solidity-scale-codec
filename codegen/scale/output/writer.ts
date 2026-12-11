@@ -19,7 +19,7 @@ export class SolidityWriter {
   }
 
   /** Formats `source`; if it does not parse, dumps it to the temp directory for inspection. */
-  private async format(file: string, source: string): Promise<string> {
+  async format(file: string, source: string): Promise<string> {
     try {
       return await prettier.format(source, {
         filepath: "x.sol",
