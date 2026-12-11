@@ -35,6 +35,9 @@ library XcmCodec {
     ) internal pure returns (uint256) {
         if (!(offset < data.length)) revert InvalidXcmLength();
         (uint256 length, uint256 n) = Compact.decodeAt(data, offset);
+        // The count comes before the items, as in decoding and in the reference.
+        if (length > MAX_INSTRUCTIONS_TO_DECODE)
+            revert TooManyInstructions(length);
         uint256 cursor = offset + n;
         uint256 total;
         for (uint256 i = 0; i < length; ++i) {

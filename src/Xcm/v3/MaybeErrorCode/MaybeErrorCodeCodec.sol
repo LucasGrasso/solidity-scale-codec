@@ -117,13 +117,17 @@ library MaybeErrorCodeCodec {
         _assertVariant(maybeErrorCode, MaybeErrorCodeVariant.Error);
         uint256 cursor = 0;
         {
+            (uint256 length, ) = Compact.decodeAt(
+                maybeErrorCode.payload,
+                cursor
+            );
+            if (length > MAX_DISPATCH_ERROR_LEN)
+                revert MaybeErrorCodeTooLong(length);
             uint256 n;
             (params.errorBytes, n) = Bytes.decodeAt(
                 maybeErrorCode.payload,
                 cursor
             );
-            if (params.errorBytes.length > MAX_DISPATCH_ERROR_LEN)
-                revert MaybeErrorCodeTooLong(params.errorBytes.length);
             cursor += n;
         }
         if (cursor != maybeErrorCode.payload.length)
@@ -139,13 +143,17 @@ library MaybeErrorCodeCodec {
         _assertVariant(maybeErrorCode, MaybeErrorCodeVariant.TruncatedError);
         uint256 cursor = 0;
         {
+            (uint256 length, ) = Compact.decodeAt(
+                maybeErrorCode.payload,
+                cursor
+            );
+            if (length > MAX_DISPATCH_ERROR_LEN)
+                revert MaybeErrorCodeTooLong(length);
             uint256 n;
             (params.errorBytes, n) = Bytes.decodeAt(
                 maybeErrorCode.payload,
                 cursor
             );
-            if (params.errorBytes.length > MAX_DISPATCH_ERROR_LEN)
-                revert MaybeErrorCodeTooLong(params.errorBytes.length);
             cursor += n;
         }
         if (cursor != maybeErrorCode.payload.length)

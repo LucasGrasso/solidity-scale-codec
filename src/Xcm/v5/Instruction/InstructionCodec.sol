@@ -1272,6 +1272,8 @@ library InstructionCodec {
     ) private pure returns (uint256 size, uint256 count) {
         if (depth > MAX_XCM_DECODE_DEPTH) revert XcmNestingTooDeep();
         (uint256 length, uint256 n) = Compact.decodeAt(data, offset);
+        if (length > MAX_INSTRUCTIONS_TO_DECODE)
+            revert TooManyInstructions(length);
         uint256 cursor = offset + n;
         for (uint256 i = 0; i < length; ++i) {
             (uint256 itemSize, uint256 itemCount) = _sizeAndCountAt(

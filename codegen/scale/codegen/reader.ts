@@ -263,18 +263,22 @@ export class FieldReader {
         }
         case "bytes": {
           imp.lib(LIBS.Bytes);
-          const out = [
-            `{`,
-            `uint256 n;`,
-            `(${target}, n) = Bytes.decodeAt(${src}, cursor);`,
-          ];
+          const out = [`{`];
           if (k.max) {
+            // The limit comes before the bytes, as in `BoundedVec` and in sizing.
+            imp.lib(LIBS.Compact);
             imp.constant(k.max);
             out.push(
-              `if (${target}.length > ${k.max.constant.name}) ${revert(k.max.error, payloadErr, `${target}.length`)}`,
+              `(uint256 length, ) = Compact.decodeAt(${src}, cursor);`,
+              `if (length > ${k.max.constant.name}) ${revert(k.max.error, payloadErr, "length")}`,
             );
           }
-          out.push(`cursor += n;`, `}`);
+          out.push(
+            `uint256 n;`,
+            `(${target}, n) = Bytes.decodeAt(${src}, cursor);`,
+            `cursor += n;`,
+            `}`,
+          );
           return out;
         }
         case "list":

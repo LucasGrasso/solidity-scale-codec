@@ -96,17 +96,17 @@ library PalletInfoCodec {
             cursor += n;
         }
         {
+            (uint256 length, ) = Compact.decodeAt(data, cursor);
+            if (length > MAX_PALLET_NAME_LEN) revert PalletNameTooLong(length);
             uint256 n;
             (palletInfo.name, n) = Bytes.decodeAt(data, cursor);
-            if (palletInfo.name.length > MAX_PALLET_NAME_LEN)
-                revert PalletNameTooLong(palletInfo.name.length);
             cursor += n;
         }
         {
+            (uint256 length, ) = Compact.decodeAt(data, cursor);
+            if (length > MAX_PALLET_NAME_LEN) revert PalletNameTooLong(length);
             uint256 n;
             (palletInfo.moduleName, n) = Bytes.decodeAt(data, cursor);
-            if (palletInfo.moduleName.length > MAX_PALLET_NAME_LEN)
-                revert PalletNameTooLong(palletInfo.moduleName.length);
             cursor += n;
         }
         {

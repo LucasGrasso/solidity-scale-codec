@@ -54,6 +54,8 @@ export class NestingCodegen {
     function encodedSizeAt(bytes memory data, uint256 offset) internal pure returns (uint256) {
         if (!(offset < data.length)) revert ${lengthErr}();
         (uint256 length, uint256 n) = Compact.decodeAt(data, offset);
+        // The count comes before the items, as in decoding and in the reference.
+        ${check("length")}
         uint256 cursor = offset + n;
         uint256 total;
         for (uint256 i = 0; i < length; ++i) {
@@ -143,6 +145,7 @@ export class NestingCodegen {
     function _${c}SizeAndCountAt(bytes memory data, uint256 offset, uint256 depth) private pure returns (uint256 size, uint256 count) {
         if (depth > ${depth.constant.name}) ${revert(depthError, "", "")}
         (uint256 length, uint256 n) = Compact.decodeAt(data, offset);
+        if (length > ${total.constant.name}) ${revert(total.error, payloadErr, "length")}
         uint256 cursor = offset + n;
         for (uint256 i = 0; i < length; ++i) {
             (uint256 itemSize, uint256 itemCount) = _sizeAndCountAt(data, cursor, depth);
