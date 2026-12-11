@@ -39,7 +39,10 @@ import {
     MaybeErrorCode,
     success,
     error,
-    ErrorParams
+    ErrorParams,
+    truncatedError,
+    TruncatedErrorParams,
+    MaybeErrorCodeTooLong
 } from "../../../src/Xcm/v3/MaybeErrorCode/MaybeErrorCode.sol";
 import {Test} from "forge-std/Test.sol";
 
@@ -47,6 +50,12 @@ contract ResponseWrapper {
     function decode(bytes memory data) external pure returns (Response memory) {
         (Response memory result, ) = Codec.decode(data);
         return result;
+    }
+
+    function makeError(
+        bytes memory errorBytes
+    ) external pure returns (MaybeErrorCode memory) {
+        return error(ErrorParams({errorBytes: errorBytes}));
     }
 }
 
@@ -162,6 +171,29 @@ contract ResponseTest is Test {
             ),
             hex"05010c010203"
         );
+    }
+
+    // The reference keeps the first `MAX_DISPATCH_ERROR_LEN` (128) bytes of a longer error, as
+    // `TruncatedError`: `response_dispatch_result_truncated` is 200 zero bytes.
+    function testEncodeDecodeDispatchResultTruncatedError() public view {
+        _assertRoundTrip(
+            dispatchResult(
+                DispatchResultParams({
+                    result: truncatedError(
+                        TruncatedErrorParams({errorBytes: new bytes(128)})
+                    )
+                })
+            ),
+            hex"050201020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        );
+    }
+
+    // This library does not cut: it rejects an error longer than the reference would keep.
+    function testErrorRejectsAboveLimit() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(MaybeErrorCodeTooLong.selector, 129)
+        );
+        wrapper.makeError(new bytes(129));
     }
 
     // Negative tests

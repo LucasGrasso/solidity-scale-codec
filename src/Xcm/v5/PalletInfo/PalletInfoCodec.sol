@@ -47,6 +47,7 @@ library PalletInfoCodec {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256) {
+        if (!(offset < data.length)) revert InvalidPalletInfoLength();
         uint256 cursor = offset;
         cursor += Compact.encodedSizeAtBounded(data, cursor, 4);
         {

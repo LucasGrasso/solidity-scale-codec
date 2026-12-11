@@ -47,6 +47,10 @@ pub fn samples() -> Vec<Example> {
         encode_example("xcm_error_not_holding_fees", XcmError::NotHoldingFees),
         encode_example("xcm_error_too_expensive", XcmError::TooExpensive),
         encode_example("xcm_error_trap", XcmError::Trap(9)),
+        encode_example(
+            "xcm_error_trap_large",
+            XcmError::Trap(0x0807_0605_0403_0201),
+        ),
         encode_example("xcm_error_expectation_false", XcmError::ExpectationFalse),
         encode_example("xcm_error_pallet_not_found", XcmError::PalletNotFound),
         encode_example("xcm_error_name_mismatch", XcmError::NameMismatch),

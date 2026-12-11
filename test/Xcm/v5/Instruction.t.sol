@@ -111,6 +111,8 @@ import {
 } from "../../../src/Xcm/v5/Fungibility/Fungibility.sol";
 import {Location, parent} from "../../../src/Xcm/v5/Location/Location.sol";
 import {Junctions, here} from "../../../src/Xcm/v5/Junctions/Junctions.sol";
+import {JunctionsCodec} from "../../../src/Xcm/v5/Junctions/JunctionsCodec.sol";
+import {JunctionCodec} from "../../../src/Xcm/v5/Junction/JunctionCodec.sol";
 import {
     AssetFilter,
     wild,
@@ -1082,11 +1084,26 @@ contract InstructionTest is Test {
     }
 
     function testMalformed_ExcessiveJunctionsCount() public {
-        // Junctions with count byte larger than data available
-        // 0b = DescendOrigin variant, ff = count (255 junctions)
-        // but no actual junction data
-        bytes memory data = hex"0bff";
-        vm.expectRevert();
-        wrapper.decode(data);
+        // 0b = DescendOrigin, ff = Junctions variant 255: there are only X0 to X8.
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                JunctionsCodec.InvalidJunctionsCount.selector,
+                uint8(0xff)
+            )
+        );
+        wrapper.decode(hex"0bff");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                JunctionsCodec.InvalidJunctionsCount.selector,
+                uint8(9)
+            )
+        );
+        wrapper.decode(hex"0b09");
+    }
+
+    function testMalformed_MissingJunctionData() public {
+        // 0b = DescendOrigin, 01 = X1, but no junction follows.
+        vm.expectRevert(JunctionCodec.InvalidJunctionLength.selector);
+        wrapper.decode(hex"0b01");
     }
 }

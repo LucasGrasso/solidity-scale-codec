@@ -40,6 +40,7 @@ library QueryResponseInfoCodec {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256) {
+        if (!(offset < data.length)) revert InvalidQueryResponseInfoLength();
         uint256 cursor = offset;
         cursor += LocationCodec.encodedSizeAt(data, cursor);
         cursor += Compact.encodedSizeAtBounded(data, cursor, 8);

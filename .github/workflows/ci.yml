@@ -99,6 +99,8 @@ jobs:
           cargo run --release --locked > output.txt
           cargo run --release --locked -- random > ../test/fixtures/xcm_random.json
           cargo run --release --locked -- limits > ../codegen/xcm/limits.json
+      - name: Check the vectors copied into the tests against the encoder output
+        run: node rust-encoder/check-vectors.ts
       - name: Fail if the committed files differ from the encoder output
         run: |
           git status --short
@@ -110,4 +112,4 @@ jobs:
         run: |
           echo "Seed: $GITHUB_RUN_ID"
           cargo run --release --locked --manifest-path rust-encoder/Cargo.toml -- random "$GITHUB_RUN_ID" > test/fixtures/xcm_random.json
-          npx hardhat test solidity test/Xcm/Differential.t.sol
+          npx hardhat test solidity test/Xcm/Differential*.t.sol

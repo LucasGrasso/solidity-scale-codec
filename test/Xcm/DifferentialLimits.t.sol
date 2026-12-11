@@ -8,6 +8,8 @@ pragma solidity ^0.8.28;
 //     and one above each limit;
 //   - depth: 18 instructions that add levels in different ways, each nested in 0 to 9 programs,
 //     and 10 instructions that hold a program, each nested in itself 0 to 9 times.
+//   - generalKeys: `GeneralKey` lengths in and outside 1 to 32, which the reference all accepts and this
+//     library accepts only in range: a documented difference.
 // Sizing and decoding must both agree with the reference, and reject with the error of the limit.
 // The encoding side is checked from the same values: the value at the limit encodes back to the
 // reference bytes, and one more item makes its encoder revert.
@@ -27,6 +29,7 @@ import {
     InvalidInstructionPayload
 } from "../../src/Xcm/v5/Instruction/Instruction.sol";
 import {AssetsCodec} from "../../src/Xcm/v5/Assets/AssetsCodec.sol";
+import {JunctionCodec} from "../../src/Xcm/v5/Junction/JunctionCodec.sol";
 import {Assets} from "../../src/Xcm/v5/Assets/Assets.sol";
 import {Asset} from "../../src/Xcm/v5/Asset/Asset.sol";
 import {AssetTransferFilter} from "../../src/Xcm/v5/AssetTransferFilter/AssetTransferFilter.sol";
@@ -162,6 +165,25 @@ contract DifferentialLimitsTest is Test {
         // Each shape is accepted up to its own boundary, then rejected (checked by the generator).
         assertGt(accepted, 0, "nothing accepted");
         assertLt(accepted, programs.length, "nothing rejected");
+    }
+
+    /// @dev A deliberate difference: the reference decodes a `GeneralKey` of any `length`, and this library
+    ///      only 1 to 32 (`codegen/xcm/rules.json`). Fails if either side changes.
+    function testGeneralKeyLengthAgainstReference() public view {
+        (bytes[] memory programs, bytes[] memory verdicts) = _section(
+            ".generalKeys"
+        );
+        assertEq(programs.length, 6, "general key cases");
+        for (uint256 i = 0; i < programs.length; ++i) {
+            assertEq(uint8(verdicts[i][0]), 1, "the reference accepts it");
+            uint8 length = uint8(verdicts[i][1]);
+            _checkVerdict(
+                programs[i],
+                length >= 1 && length <= 32,
+                JunctionCodec.InvalidJunctionPayload.selector,
+                _context(".generalKeys", i)
+            );
+        }
     }
 
     /// @dev The `Assets` list alone, as `AssetsCodec` sees it inside `WithdrawAsset`.

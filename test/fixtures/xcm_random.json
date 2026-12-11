@@ -7141,5 +7141,23 @@
       "0x001b",
       "0x001b"
     ]
+  },
+  "generalKeys": {
+    "encoded": [
+      "0x040b010600abababababababababababababababababababababababababababababababab",
+      "0x040b010601abababababababababababababababababababababababababababababababab",
+      "0x040b01061fabababababababababababababababababababababababababababababababab",
+      "0x040b010620abababababababababababababababababababababababababababababababab",
+      "0x040b010621abababababababababababababababababababababababababababababababab",
+      "0x040b0106ffabababababababababababababababababababababababababababababababab"
+    ],
+    "fields": [
+      "0x0100",
+      "0x0101",
+      "0x011f",
+      "0x0120",
+      "0x0121",
+      "0x01ff"
+    ]
   }
 }

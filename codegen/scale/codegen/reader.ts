@@ -186,9 +186,7 @@ export class FieldReader {
         `for (uint256 i = 0; i < length; ++i) {`,
         `uint256 m;`,
         `(${target}[i], m) = ${itemCodec}.decodeAt(${src}, cursor);`,
-        ...(k.ordered
-          ? orderCheck(`${target}[i == 0 ? 0 : i - 1]`, `${target}[i]`)
-          : []),
+        ...(k.ordered ? orderCheck(`${target}[i - 1]`, `${target}[i]`) : []),
         `cursor += m;`,
         `}`,
       );

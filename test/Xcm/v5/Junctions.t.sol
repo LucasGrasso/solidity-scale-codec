@@ -6,9 +6,16 @@ import {
     parachain,
     onlyChild,
     generalIndex,
+    globalConsensus,
+    palletInstance,
+    generalKey,
     ParachainParams,
-    GeneralIndexParams
+    GeneralIndexParams,
+    GlobalConsensusParams,
+    PalletInstanceParams,
+    GeneralKeyParams
 } from "../../../src/Xcm/v5/Junction/Junction.sol";
+import {polkadot} from "../../../src/Xcm/v5/NetworkId/NetworkId.sol";
 import {
     Junctions,
     here,
@@ -75,6 +82,50 @@ contract JunctionsTest is Test {
         junctions[1] = onlyChild();
         junctions[2] = generalIndex(GeneralIndexParams({index: 7}));
         _assertRoundTrip(fromJunctionArr(junctions), hex"0300a10f07051c");
+    }
+
+    /// The first `count` junctions of `junctions_x8` in `rust-encoder/output.txt`.
+    function _prefix(uint256 count) private pure returns (Junctions memory) {
+        Junction[] memory all = new Junction[](8);
+        all[0] = parachain(ParachainParams({parachainId: 1000}));
+        all[1] = onlyChild();
+        all[2] = generalIndex(GeneralIndexParams({index: 7}));
+        all[3] = globalConsensus(GlobalConsensusParams({network: polkadot()}));
+        all[4] = palletInstance(PalletInstanceParams({instance: 1}));
+        all[5] = onlyChild();
+        all[6] = parachain(ParachainParams({parachainId: 2000}));
+        all[7] = generalKey(
+            GeneralKeyParams({
+                length: 2,
+                key: hex"5566aabbccdd1122334455667788000000000000000000000000000000000000"
+            })
+        );
+        Junction[] memory junctions = new Junction[](count);
+        for (uint256 i = 0; i < count; ++i) junctions[i] = all[i];
+        return fromJunctionArr(junctions);
+    }
+
+    function testEncodeDecodeX4() public view {
+        _assertRoundTrip(_prefix(4), hex"0400a10f07051c0902");
+    }
+
+    function testEncodeDecodeX5() public view {
+        _assertRoundTrip(_prefix(5), hex"0500a10f07051c09020401");
+    }
+
+    function testEncodeDecodeX6() public view {
+        _assertRoundTrip(_prefix(6), hex"0600a10f07051c0902040107");
+    }
+
+    function testEncodeDecodeX7() public view {
+        _assertRoundTrip(_prefix(7), hex"0700a10f07051c090204010700411f");
+    }
+
+    function testEncodeDecodeX8() public view {
+        _assertRoundTrip(
+            _prefix(8),
+            hex"0800a10f07051c090204010700411f06025566aabbccdd1122334455667788000000000000000000000000000000000000"
+        );
     }
 
     function testDecodeRevertsOnInvalidCount() public {

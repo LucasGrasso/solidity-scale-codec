@@ -1310,6 +1310,28 @@ fn limit_cases() -> Section {
     out
 }
 
+/// `DescendOrigin(X1(GeneralKey { length, .. }))` with lengths in and outside 1 to 32. The reference
+/// decodes any `length`; the Solidity library rejects lengths outside 1 to 32 (see `rules.json`).
+fn general_key_cases() -> Section {
+    let mut out = Section {
+        name: "generalKeys",
+        encoded: Vec::new(),
+        fields: Vec::new(),
+    };
+    for length in [0u8, 1, 31, 32, 33, 255] {
+        let key = Junction::GeneralKey {
+            length,
+            data: [0xab; 32],
+        };
+        let program = Xcm::<()>(vec![Instruction::DescendOrigin([key].into())]).encode();
+        let accepted = verdict(&program);
+        assert!(accepted, "the reference accepts any GeneralKey length");
+        out.encoded.push(program);
+        out.fields.push(vec![u8::from(accepted), length]);
+    }
+    out
+}
+
 /// Instructions that add decoding levels in different ways, each holding no program.
 fn depth_leaves() -> Vec<Instruction<()>> {
     use Instruction as I;
@@ -1643,6 +1665,7 @@ pub fn fixtures(seed: u64) -> String {
         ),
         limit_cases(),
         depth_cases(),
+        general_key_cases(),
     ];
 
     let body: Vec<_> = sections

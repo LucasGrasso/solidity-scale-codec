@@ -1,4 +1,4 @@
-import { endsBare, startsBare } from "../codegen/checks.ts";
+import { endsBare } from "../codegen/checks.ts";
 import { addFieldErrors } from "../codegen/encoder.ts";
 import { ErrorSet } from "../solidity/errors.ts";
 import { declare, structDecl } from "../solidity/declarations.ts";
@@ -61,7 +61,7 @@ function ${m.cfg.structConstructor}(${params.join(", ")}) pure returns (${name} 
     return [
       `${this.sizeFnDocs()}
     function encodedSizeAt(bytes memory data, uint256 offset) internal pure returns (uint256) {
-        ${startsBare(m.fields) ? this.bytesCheck() : ""}
+        ${m.fields.length ? this.bytesCheck() : ""}
         uint256 cursor = offset;
         ${skip.join("\n")}
         ${endsBare(m.fields) ? `if (cursor > data.length) revert ${this.errors.length}();` : ""}

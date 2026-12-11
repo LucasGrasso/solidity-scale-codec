@@ -17,11 +17,7 @@ export const packsAsScale = (k: Kind) =>
  * Whether sizing a field moves `cursor` without reading the bytes (`cursor += 4`), so that nothing
  * has checked that they are in `data`. Every other step reverts on its own if `data` is too short.
  */
-function bare(
-  k: Kind,
-  f: Pick<Field, "min" | "max" | "nonZero">,
-  at: "first" | "last",
-): boolean {
+function bare(k: Kind, f: Pick<Field, "min" | "max" | "nonZero">): boolean {
   if (k.tag === "fixed")
     return (
       f.min === undefined &&
@@ -29,17 +25,14 @@ function bare(
       !f.nonZero &&
       k.sol !== "bool"
     );
-  if (k.tag === "option") return at === "last" && bare(k.inner, f, at);
+  if (k.tag === "option") return bare(k.inner, f);
   if (k.tag === "tuple") {
-    const item = at === "first" ? k.items[0] : k.items.at(-1)!;
-    return bare(item.kind, item, at);
+    const item = k.items.at(-1)!;
+    return bare(item.kind, item);
   }
   return false;
 }
 
-/** Whether sizing `fields` starts without reading `data`, so a bounds check must come first. */
-export const startsBare = (fields: Field[]) =>
-  fields.length > 0 && bare(fields[0].kind, fields[0], "first");
 /** Whether sizing `fields` ends without reading `data`, so a bounds check must come last. */
 export const endsBare = (fields: Field[]) =>
-  fields.length > 0 && bare(fields.at(-1)!.kind, fields.at(-1)!, "last");
+  fields.length > 0 && bare(fields.at(-1)!.kind, fields.at(-1)!);

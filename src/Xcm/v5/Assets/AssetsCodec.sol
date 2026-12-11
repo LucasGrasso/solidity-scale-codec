@@ -7,9 +7,9 @@ pragma solidity ^0.8.28;
 
 import {Assets} from "./Assets.sol";
 import {MAX_ITEMS_IN_ASSETS} from "../Constants.sol";
+import {AssetOrdering} from "./AssetOrdering.sol";
 import {AssetCodec} from "../Asset/AssetCodec.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
-import {AssetOrdering} from "./AssetOrdering.sol";
 import {Asset} from "../Asset/Asset.sol";
 
 /// @title SCALE Codec for `Assets`
@@ -26,6 +26,10 @@ library AssetsCodec {
     function encode(Assets memory assets) internal pure returns (bytes memory) {
         if (assets.items.length > MAX_ITEMS_IN_ASSETS)
             revert InvalidAssetsPayload();
+        for (uint256 i = 1; i < assets.items.length; ++i) {
+            if (!AssetOrdering.canFollow(assets.items[i - 1], assets.items[i]))
+                revert AssetsNotSortedAndDeduplicated(i);
+        }
         return AssetCodec.encodeArray(assets.items);
     }
 
@@ -37,6 +41,7 @@ library AssetsCodec {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256) {
+        if (!(offset < data.length)) revert InvalidAssetsLength();
         uint256 cursor = offset;
         {
             (uint256 length, uint256 n) = Compact.decodeAt(data, cursor);
@@ -94,7 +99,7 @@ library AssetsCodec {
                 if (
                     i != 0 &&
                     !AssetOrdering.canFollow(
-                        assets.items[i == 0 ? 0 : i - 1],
+                        assets.items[i - 1],
                         assets.items[i]
                     )
                 ) revert AssetsNotSortedAndDeduplicated(i);

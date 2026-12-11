@@ -34,6 +34,17 @@ export class FieldEncoder {
           `if (${value}.length > ${k.max.constant.name}) ${revert(k.max.error, this.payloadError, `${value}.length`)}`,
         );
       }
+      // Encode only what decoding accepts: an ordered list must already be in order.
+      if (k.tag === "list" && k.ordered) {
+        const hook = k.ordered.hook!;
+        this.imp.add(k.ordered.hookFile!, hook.split(".")[0]);
+        const e = parseError(k.ordered.error!);
+        out.push(
+          `for (uint256 i = 1; i < ${value}.length; ++i) {`,
+          `if (!${hook}(${value}[i - 1], ${value}[i])) ${revert(e, this.payloadError, "i")}`,
+          `}`,
+        );
+      }
       // Even an empty program encodes to one byte.
       if (k.tag === "recursive")
         out.push(`if (${value}.length == 0) revert ${this.payloadError}();`);

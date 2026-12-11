@@ -35,6 +35,7 @@ library AssetCodec {
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256) {
+        if (!(offset < data.length)) revert InvalidAssetLength();
         uint256 cursor = offset;
         cursor += AssetIdCodec.encodedSizeAt(data, cursor);
         cursor += FungibilityCodec.encodedSizeAt(data, cursor);

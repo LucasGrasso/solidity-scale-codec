@@ -119,6 +119,8 @@ import {AssetTransferFilter} from "../../src/Xcm/v5/AssetTransferFilter/AssetTra
 import {Hint} from "../../src/Xcm/v5/Hint/Hint.sol";
 import {PalletInfo} from "../../src/Xcm/v5/PalletInfo/PalletInfo.sol";
 import {Xcm} from "../../src/Xcm/v5/Xcm/Xcm.sol";
+import {Asset} from "../../src/Xcm/v5/Asset/Asset.sol";
+import {Assets} from "../../src/Xcm/v5/Assets/Assets.sol";
 
 /// @dev Reads instruction fields through the `as*` helpers.
 contract InstructionFields {
@@ -876,6 +878,21 @@ contract NestedFields {
         return AssetsCodec.encodedSizeAt(data, 0);
     }
 
+    /// @dev Reads the items one by one, skipping the ordering check, and encodes them. Reverts unless the
+    ///      encoder accepts them, and then checks that it gives back `data`.
+    function assetListEncode(bytes memory data) external pure {
+        (uint256 length, uint256 cursor) = Compact.decode(data);
+        Assets memory assets;
+        assets.items = new Asset[](length);
+        for (uint256 i = 0; i < length; ++i) {
+            uint256 n;
+            (assets.items[i], n) = AssetCodec.decodeAt(data, cursor);
+            cursor += n;
+        }
+        require(cursor == data.length);
+        require(keccak256(AssetsCodec.encode(assets)) == keccak256(data));
+    }
+
     function program(
         bytes memory data
     ) external pure returns (bytes memory encoded, uint256 bytesRead) {
@@ -1150,6 +1167,11 @@ contract DifferentialTest is Test {
             );
             _checkRejection(
                 abi.encodeCall(nestedFields.assetListSize, (encoded[i])),
+                expected,
+                context
+            );
+            _checkRejection(
+                abi.encodeCall(nestedFields.assetListEncode, (encoded[i])),
                 expected,
                 context
             );
