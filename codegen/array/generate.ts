@@ -1,9 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { readFileSync } from "fs";
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
+import { SolidityWriter } from "../scale/output/writer.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+// Formats each file with prettier, so the output needs no further formatting.
+const writer = new SolidityWriter(path.resolve(__dirname, "../.."));
 
 const config = JSON.parse(
   readFileSync(path.join(__dirname, "config.json"), "utf-8"),
@@ -14,9 +17,6 @@ const template = readFileSync(
 );
 
 const output_dir = "src/Scale/Array/";
-if (!existsSync(output_dir)) {
-  mkdirSync(output_dir);
-}
 
 console.log(`Generating Arrays...`);
 for (const { metaType, type, Type, size } of config.arrays) {
@@ -55,19 +55,17 @@ for (const { metaType, type, Type, size } of config.arrays) {
   }
 
   const filename = `${Type}Arr.sol`;
-  writeFileSync(path.join(output_dir, filename), output);
-  console.log(`• Successfully Generated ${filename}`);
+  await writer.write(path.join(output_dir, filename), output);
 }
 
 const barrel_output_dir = "src/Scale/";
-let output = `
-// SPDX-License-Identifier: Apache-2.0
-pragma solidity ^0.8.28; \n
+let output = `// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.28;
+
 `;
 for (const { Type } of config.arrays) {
-  output += `import { ${Type}Arr } from "./Array/${Type}Arr.sol"; \n`;
+  output += `import { ${Type}Arr } from "./Array/${Type}Arr.sol";\n`;
 }
 
 const filename = `Array.sol`;
-writeFileSync(path.join(barrel_output_dir, filename), output);
-console.log(`• Successfully Generated ${filename}`);
+await writer.write(path.join(barrel_output_dir, filename), output);

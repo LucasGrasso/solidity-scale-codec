@@ -15,9 +15,9 @@ library Bytes{{n}} {
     }
 
     /// @notice Returns the number of bytes that a `bytes{{n}}` would occupy when SCALE-encoded.
-	/// @param data The byte sequence containing the encoded `bytes{{n}}`.
-	/// @param offset The starting index in `data` from which to calculate the encoded size of the `bytes{{n}}`.
-	/// @return The number of bytes that the `bytes{{n}}` would occupy when SCALE-encoded.
+    /// @param data The byte sequence containing the encoded `bytes{{n}}`.
+    /// @param offset The starting index in `data` from which to calculate the encoded size of the `bytes{{n}}`.
+    /// @return The number of bytes that the `bytes{{n}}` would occupy when SCALE-encoded.
     function encodedSizeAt(bytes memory data, uint256 offset) internal pure returns (uint256) {
         if (data.length < offset + {{n}}) {
             revert InvalidBytes{{n}}Length();
