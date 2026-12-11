@@ -40,6 +40,7 @@
     "codegen-array": "npx hardhat run codegen/array/generate.ts",
     "codegen-bytes": "npx hardhat run codegen/bytes/generate.ts",
     "codegen-xcm": "node codegen/xcm/generate.ts",
+    "test:codegen": "node --test codegen/scale/test",
     "codegen-xcm:fetch-metadata": "node codegen/xcm/fetch-metadata.ts",
     "docs:gen": "solidity-docgen",
     "docs:dev": "npm run docs:gen && vitepress dev docs",

@@ -1,6 +1,7 @@
 {
   "$comment": "Maps runtime metadata types to Solidity. Layout (fields, variants, compact, options) comes from the metadata; this file only adds what metadata lacks: names for unnamed fields, Solidity type overrides, value constraints and docs (the runtime is built without docs).",
   "metadata": "metadata/asset-hub-polkadot.scale",
+  "limitsSource": "staging-xcm",
   "constants": {
     "MAX_ITEMS_IN_ASSETS": {
       "name": "MAX_ITEMS_IN_ASSETS",

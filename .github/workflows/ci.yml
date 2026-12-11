@@ -49,6 +49,7 @@ jobs:
       - run: npm run codegen-signed
       - run: npm run codegen-array
       - run: npm run codegen-bytes
+      - run: npm run test:codegen
       - run: npm run codegen-xcm
       - run: npm run format:prettier
       - name: Fail if the committed files differ from the generator output
