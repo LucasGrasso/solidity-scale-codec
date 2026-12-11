@@ -1418,9 +1418,7 @@
           "docs": "A nondescript array datum, 32 bytes, acting as a key within the context location. NOTE: Try to avoid using this and instead use a more specific item.",
           "fields": {
             "length": {
-              "min": 1,
-              "max": 32,
-              "docs": "The number of meaningful bytes in `key`, between 1 and 32 inclusive."
+              "docs": "The number of meaningful bytes in `key`. Any value decodes, as in polkadot-sdk, which reads at most 32 bytes of `key`: treat a larger value as 32."
             },
             "data": {
               "name": "key",

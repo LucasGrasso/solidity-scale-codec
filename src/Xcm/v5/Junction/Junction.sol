@@ -87,7 +87,7 @@ struct GeneralIndexParams {
 
 /// @notice Parameters for a `GeneralKey` junction.
 struct GeneralKeyParams {
-    /// @custom:property The number of meaningful bytes in `key`, between 1 and 32 inclusive.
+    /// @custom:property The number of meaningful bytes in `key`. Any value decodes, as in polkadot-sdk, which reads at most 32 bytes of `key`: treat a larger value as 32.
     uint8 length;
     /// @custom:property The byte array acting as a key within the context location.
     bytes32 key;
@@ -114,8 +114,6 @@ struct Junction {
     /// @custom:property The SCALE-encoded fields of the variant.
     bytes payload;
 }
-
-error InvalidJunctionPayload();
 
 /// @notice Creates a `Parachain` junction.
 /// @param params Parameters for the variant.
@@ -231,8 +229,6 @@ function generalIndex(
 function generalKey(
     GeneralKeyParams memory params
 ) pure returns (Junction memory) {
-    if (params.length < 1 || params.length > 32)
-        revert InvalidJunctionPayload();
     return
         Junction({
             variant: JunctionVariant.GeneralKey,

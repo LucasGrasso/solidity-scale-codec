@@ -122,11 +122,20 @@ test("maxLength: a limit's own error, with the length", () => {
   );
 });
 
+/** A range rule on the length of a `GeneralKey`, which has none in the XCM project. */
+const keyRange = (min?: number, max?: number): Rule => ({
+  type: JUNCTION,
+  variant: "GeneralKey",
+  field: "length",
+  rule: "range",
+  min,
+  max,
+  source: "test",
+});
+
 test("range: checked when sizing, in the as* helper and in the constructor", () => {
   const generated = generate(({ rules }) => {
-    const r = rules.rules.find(isRule(JUNCTION, "range"))!;
-    r.min = 3;
-    r.max = 17;
+    rules.rules.push(keyRange(3, 17));
   });
   const codec = generated("src/Xcm/v5/Junction/JunctionCodec.sol");
   const type = generated("src/Xcm/v5/Junction/Junction.sol");
@@ -135,16 +144,12 @@ test("range: checked when sizing, in the as* helper and in the constructor", () 
   assert.match(fn(codec, "encodedSizeAt"), check);
   assert.match(fn(codec, "asGeneralKey"), check);
   assert.match(fn(type, "generalKey"), check);
-  assert.doesNotMatch(codec + type, /> 32\)/);
 
-  const unbounded = generate(({ rules }) => {
-    rules.rules = rules.rules.filter((r) => !isRule(JUNCTION, "range")(r));
-  });
-  assert.doesNotMatch(
-    unbounded("src/Xcm/v5/Junction/JunctionCodec.sol") +
-      unbounded("src/Xcm/v5/Junction/Junction.sol"),
-    /< 1 \|\|/,
-  );
+  // Without the rule, any length goes through.
+  const codecBase = baseline("src/Xcm/v5/Junction/JunctionCodec.sol");
+  const typeBase = baseline("src/Xcm/v5/Junction/Junction.sol");
+  assert.doesNotMatch(fn(codecBase, "asGeneralKey"), /params\.length [<>]/);
+  assert.doesNotMatch(fn(typeBase, "generalKey"), /revert/);
 });
 
 test("nonZero: its error, when sizing, in the as* helper and in the constructor", () => {
@@ -235,9 +240,7 @@ test("rejects a rule of an unknown kind, or without its keys", () => {
   assert.throws(
     () =>
       generate(({ rules }) => {
-        const r = rules.rules.find(isRule(JUNCTION, "range"))!;
-        delete r.min;
-        delete r.max;
+        rules.rules.push(keyRange());
       }),
     /needs "min" or "max"/,
   );

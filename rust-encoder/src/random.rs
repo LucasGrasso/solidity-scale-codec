@@ -197,7 +197,8 @@ fn junction(r: &mut Rng, variant: usize) -> Junction {
         4 => Junction::PalletInstance(r.u8()),
         5 => Junction::GeneralIndex(r.u128()),
         6 => Junction::GeneralKey {
-            length: 1 + r.below(32) as u8,
+            // Any length decodes, also outside 1 to 32.
+            length: r.u8(),
             data: r.array(),
         },
         7 => Junction::OnlyChild,
@@ -697,7 +698,7 @@ fn nearby_junction(r: &mut Rng, variant: usize) -> Junction {
         4 => Junction::PalletInstance(r.below(3) as u8),
         5 => Junction::GeneralIndex(nearby(r).into()),
         6 => Junction::GeneralKey {
-            length: 1 + r.below(2) as u8,
+            length: r.below(3) as u8,
             data: nearby_bytes(r),
         },
         7 => Junction::OnlyChild,
@@ -1310,8 +1311,8 @@ fn limit_cases() -> Section {
     out
 }
 
-/// `DescendOrigin(X1(GeneralKey { length, .. }))` with lengths in and outside 1 to 32. The reference
-/// decodes any `length`; the Solidity library rejects lengths outside 1 to 32 (see `rules.json`).
+/// `DescendOrigin(X1(GeneralKey { length, .. }))` with lengths in and outside 1 to 32, all of which the
+/// reference decodes: so must the Solidity library.
 fn general_key_cases() -> Section {
     let mut out = Section {
         name: "generalKeys",

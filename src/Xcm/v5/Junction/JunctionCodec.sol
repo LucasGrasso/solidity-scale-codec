@@ -22,12 +22,12 @@ import {BytesUtils} from "../../../Utils/BytesUtils.sol";
 import {Compact} from "../../../Scale/Compact/Compact.sol";
 import {Bool} from "../../../Scale/Bool/Bool.sol";
 import {NetworkIdCodec} from "../NetworkId/NetworkIdCodec.sol";
-import {U8} from "../../../Scale/Unsigned/U8.sol";
 import {BodyIdCodec} from "../BodyId/BodyIdCodec.sol";
 import {BodyPartCodec} from "../BodyPart/BodyPartCodec.sol";
 import {UnsignedUtils} from "../../../Utils/UnsignedUtils.sol";
 import {Bytes32} from "../../../Scale/Bytes/Bytes32.sol";
 import {Address} from "../../../Scale/Address/Address.sol";
+import {U8} from "../../../Scale/Unsigned/U8.sol";
 
 /// @title SCALE Codec for `Junction`
 /// @notice SCALE-compliant encoder/decoder for the `Junction` type (`staging_xcm::v5::junction::Junction`).
@@ -105,10 +105,6 @@ library JunctionCodec {
                 if (variant < 6) {
                     cursor += Compact.encodedSizeAtBounded(data, cursor, 16);
                 } else {
-                    {
-                        uint8 v = U8.decodeAt(data, cursor);
-                        if (v < 1 || v > 32) revert InvalidJunctionPayload();
-                    }
                     ++cursor;
                     cursor += 32;
                 }
@@ -285,8 +281,6 @@ library JunctionCodec {
         _assertVariant(junction, JunctionVariant.GeneralKey);
         uint256 cursor = 0;
         params.length = U8.decodeAt(junction.payload, cursor);
-        if (params.length < 1 || params.length > 32)
-            revert InvalidJunctionPayload();
         ++cursor;
         params.key = Bytes32.decodeAt(junction.payload, cursor);
         cursor += 32;

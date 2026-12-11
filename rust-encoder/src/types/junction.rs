@@ -41,6 +41,21 @@ pub fn samples() -> Vec<Example> {
                 ],
             },
         ),
+        // Any length decodes, also outside 1 to 32.
+        encode_example(
+            "junction_general_key_length_zero",
+            Junction::GeneralKey {
+                length: 0,
+                data: [0; 32],
+            },
+        ),
+        encode_example(
+            "junction_general_key_length_max",
+            Junction::GeneralKey {
+                length: u8::MAX,
+                data: [0x11; 32],
+            },
+        ),
         encode_example("junction_only_child", Junction::OnlyChild),
         encode_example(
             "junction_plurality",
