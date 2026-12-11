@@ -145,6 +145,12 @@ import {OriginKind} from "../../../src/Xcm/v5/OriginKind/OriginKind.sol";
 import {Xcm, fromInstructions} from "../../../src/Xcm/v5/Xcm/Xcm.sol";
 import {XcmCodec} from "../../../src/Xcm/v5/Xcm/XcmCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {XcmErrorCodec} from "../../../src/Xcm/v5/XcmError/XcmErrorCodec.sol";
+import {AssetsCodec} from "../../../src/Xcm/v5/Assets/AssetsCodec.sol";
+import {Compact} from "../../../src/Scale/Compact/Compact.sol";
+import {Bytes} from "../../../src/Scale/Bytes/Bytes.sol";
+import {Bool} from "../../../src/Scale/Bool/Bool.sol";
+import {LocationCodec} from "../../../src/Xcm/v5/Location/LocationCodec.sol";
 
 contract InstructionWrapper {
     function decode(
@@ -588,7 +594,7 @@ contract InstructionTest is Test {
 
     function testMalformed_ExpectErrorTruncatedIndex() public {
         // 1f = variant, 01 = Some, then only 3 of the 4 index bytes
-        vm.expectRevert();
+        vm.expectRevert(XcmErrorCodec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"1f01040302");
     }
 
@@ -879,13 +885,13 @@ contract InstructionTest is Test {
 
     function testMalformed_InitiateTransferMissingRemoteXcm() public {
         InitiateTransferParams memory params;
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidInstructionPayload.selector);
         wrapper.buildInitiateTransfer(params);
     }
 
     function testMalformed_InitiateTransferTruncatedRemoteXcm() public {
         // Remote XCM claims 2 instructions but contains only 1
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidInstructionLength.selector);
         wrapper.decode(hex"310000000000080a");
     }
 
@@ -912,14 +918,19 @@ contract InstructionTest is Test {
 
     function testMalformed_EmptyData() public {
         bytes memory empty = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidInstructionLength.selector);
         wrapper.decode(empty);
     }
 
     function testMalformed_InvalidVariant() public {
         // Variant 0xFF is beyond max (0x33)
         bytes memory data = hex"ff";
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                Codec.InvalidInstructionVariant.selector,
+                255
+            )
+        );
         wrapper.decode(data);
     }
 
@@ -927,7 +938,7 @@ contract InstructionTest is Test {
         // WithdrawAsset needs at least variant + Assets length
         // Just variant byte, missing payload
         bytes memory data = hex"00";
-        vm.expectRevert();
+        vm.expectRevert(AssetsCodec.InvalidAssetsLength.selector);
         wrapper.decode(data);
     }
 
@@ -935,7 +946,7 @@ contract InstructionTest is Test {
         // TransferAsset needs: variant + Assets + Location
         // Only variant byte
         bytes memory data = hex"04";
-        vm.expectRevert();
+        vm.expectRevert(AssetsCodec.InvalidAssetsLength.selector);
         wrapper.decode(data);
     }
 
@@ -944,7 +955,7 @@ contract InstructionTest is Test {
         // Valid: 04 00 00 00 (variant + empty Assets + Location with parents + count)
         // Missing: Location interior count
         bytes memory data = hex"040000";
-        vm.expectRevert();
+        vm.expectRevert(JunctionsCodec.InvalidJunctionsLength.selector);
         wrapper.decode(data);
     }
 
@@ -953,7 +964,7 @@ contract InstructionTest is Test {
         // 06 = variant, 00 = OriginKind.Native, 01 = hasFallbackMaxWeight = true
         // Next should be Weight but we provide truncated data
         bytes memory data = hex"06000100";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(data);
     }
 
@@ -962,7 +973,7 @@ contract InstructionTest is Test {
         // 06 = Transact, 00 = OriginKind.Native, 01 = hasFallbackMaxWeight true
         // 50 28 = Weight (20, 10), 1c = compact 7 (length), 0001 = only 2 bytes
         bytes memory data = hex"060001502825010100";
-        vm.expectRevert();
+        vm.expectRevert(Bytes.InvalidBytesLength.selector);
         wrapper.decode(data);
     }
 
@@ -971,7 +982,7 @@ contract InstructionTest is Test {
         // 1c = BurnAsset variant, 0c = compact 3 (Assets count)
         // but only 1 byte of asset data follows
         bytes memory data = hex"1c0c00";
-        vm.expectRevert();
+        vm.expectRevert(JunctionsCodec.InvalidJunctionsLength.selector);
         wrapper.decode(data);
     }
 
@@ -980,7 +991,7 @@ contract InstructionTest is Test {
         // 1e = variant, 01 = hasOrigin true
         // Missing Location (parents byte + junctions count)
         bytes memory data = hex"1e01";
-        vm.expectRevert();
+        vm.expectRevert(LocationCodec.InvalidLocationLength.selector);
         wrapper.decode(data);
     }
 
@@ -989,7 +1000,7 @@ contract InstructionTest is Test {
         // 1e = variant, 01 = hasOrigin true
         // 00 = Location parents, but missing Junctions count
         bytes memory data = hex"1e0100";
-        vm.expectRevert();
+        vm.expectRevert(JunctionsCodec.InvalidJunctionsLength.selector);
         wrapper.decode(data);
     }
 
@@ -999,7 +1010,7 @@ contract InstructionTest is Test {
         // 00 = response (Null), 00 00 = weight
         // 01 = hasQuerier true, missing Location
         bytes memory data = hex"030000000001";
-        vm.expectRevert();
+        vm.expectRevert(LocationCodec.InvalidLocationLength.selector);
         wrapper.decode(data);
     }
 
@@ -1008,7 +1019,7 @@ contract InstructionTest is Test {
         // 2c = variant, only 31 bytes follow
         bytes
             memory data = hex"2c000000000000000000000000000000000000000000000000000000000000";
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidInstructionLength.selector);
         wrapper.decode(data);
     }
 
@@ -1017,14 +1028,14 @@ contract InstructionTest is Test {
         // 2c = variant, but only 30 bytes follow (missing 2)
         bytes
             memory data = hex"2c0000000000000000000000000000000000000000000000000000000000";
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidInstructionLength.selector);
         wrapper.decode(data);
     }
 
     function testMalformed_HrmpChannelAcceptedTruncated() public {
         // HrmpChannelAccepted needs compact, but only variant
         bytes memory data = hex"08";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(data);
     }
 
@@ -1033,36 +1044,36 @@ contract InstructionTest is Test {
         // 2f = variant, 00 = weightLimit (Unlimited)
         // 01 = hasCheckOrigin true, missing Location data
         bytes memory data = hex"2f0001";
-        vm.expectRevert();
+        vm.expectRevert(LocationCodec.InvalidLocationLength.selector);
         wrapper.decode(data);
     }
 
     function testMalformed_InitiateTransferInvalidCompact() public {
-        // InitiateTransfer with invalid compact for asset count
+        // InitiateTransfer with a truncated compact for the number of transfer filters
         // Field structure: Location, hasRemoteFees bool, (optional) AssetTransferFilter,
-        // preserveOrigin bool, assetsCount compact
-        // 31 00 00 00 00 01 01 = variant, Location, hasRemoteFees, preserveOrigin
-        // Missing/invalid assetsCount and remoteXcmLen
-        bytes memory data = hex"31000000000101";
-        vm.expectRevert();
+        // preserveOrigin bool, assets compact length, remoteXcm
+        // 31 = variant, 00 00 = Location Here, 00 = no remote fees, 00 = preserveOrigin false
+        // 01 = the first byte of a two-byte compact, with no second byte
+        bytes memory data = hex"310000000001";
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(data);
     }
 
     function testMalformed_DepositAssetMissingBeneficiary() public {
         // DepositAsset needs AssetFilter + Location
-        // 0d = variant, 01 = AssetFilter (WildAll)
+        // 0d = variant, 01 00 = AssetFilter Wild(All)
         // Missing Location (parents + count)
-        bytes memory data = hex"0d01";
-        vm.expectRevert();
+        bytes memory data = hex"0d0100";
+        vm.expectRevert(LocationCodec.InvalidLocationLength.selector);
         wrapper.decode(data);
     }
 
     function testMalformed_ExchangeAssetTruncated() public {
         // ExchangeAsset needs: AssetFilter + Assets + bool
-        // 0f = variant, 01 = AssetFilter (WildAll)
-        // 00 = Assets count, missing bool
-        bytes memory data = hex"0f0100";
-        vm.expectRevert();
+        // 0f = variant, 01 00 = AssetFilter Wild(All)
+        // 00 = empty Assets, missing bool
+        bytes memory data = hex"0f010000";
+        vm.expectRevert(Bool.InvalidBoolLength.selector);
         wrapper.decode(data);
     }
 
@@ -1071,7 +1082,7 @@ contract InstructionTest is Test {
         // 27 = variant, 01 00 00 02 09 3d 00 = Asset
         // Missing Location data
         bytes memory data = hex"2701000002093d00";
-        vm.expectRevert();
+        vm.expectRevert(LocationCodec.InvalidLocationLength.selector);
         wrapper.decode(data);
     }
 
@@ -1079,7 +1090,7 @@ contract InstructionTest is Test {
         // Some instructions have no payload - test with wrong variant
         // ClearOrigin (0a) is no-payload, but QueryResponse (03) requires payload
         bytes memory data = hex"03";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(data);
     }
 

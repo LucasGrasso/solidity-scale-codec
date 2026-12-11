@@ -136,7 +136,7 @@ contract UnsignedTest is Test {
         bytes memory truncated = new bytes(2);
         truncated[0] = bytes1(uint8(value));
         truncated[1] = bytes1(uint8(value >> 8));
-        vm.expectRevert();
+        vm.expectRevert(U32.InvalidU32Length.selector);
         u32Wrapper.decode(truncated);
     }
 
@@ -212,25 +212,25 @@ contract UnsignedTest is Test {
 
     function testMalformed_U64_Truncated() public {
         bytes memory truncated = new bytes(4);
-        vm.expectRevert();
+        vm.expectRevert(U64.InvalidU64Length.selector);
         u64Wrapper.decode(truncated);
     }
 
     function testMalformed_U64_TruncatedAt() public {
         bytes memory data = new bytes(10);
-        vm.expectRevert();
+        vm.expectRevert(U64.InvalidU64Length.selector);
         u64Wrapper.decodeAt(data, 4);
     }
 
     function testMalformed_U64_EncodedSizeAtTooShort() public {
         bytes memory data = new bytes(6);
-        vm.expectRevert();
+        vm.expectRevert(U64.InvalidU64Length.selector);
         u64Wrapper.encodedSizeAt(data, 0);
     }
 
     function testMalformed_U64_Empty() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(U64.InvalidU64Length.selector);
         u64Wrapper.decode(data);
     }
 
@@ -306,25 +306,25 @@ contract UnsignedTest is Test {
 
     function testMalformed_U128_Truncated() public {
         bytes memory truncated = new bytes(8);
-        vm.expectRevert();
+        vm.expectRevert(U128.InvalidU128Length.selector);
         u128Wrapper.decode(truncated);
     }
 
     function testMalformed_U128_TruncatedAt() public {
         bytes memory data = new bytes(12);
-        vm.expectRevert();
+        vm.expectRevert(U128.InvalidU128Length.selector);
         u128Wrapper.decodeAt(data, 4);
     }
 
     function testMalformed_U128_EncodedSizeAtTooShort() public {
         bytes memory data = new bytes(10);
-        vm.expectRevert();
+        vm.expectRevert(U128.InvalidU128Length.selector);
         u128Wrapper.encodedSizeAt(data, 0);
     }
 
     function testMalformed_U128_Empty() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(U128.InvalidU128Length.selector);
         u128Wrapper.decode(data);
     }
 
@@ -348,19 +348,19 @@ contract UnsignedTest is Test {
         for (uint256 i = 0; i < 4; i++) {
             truncated[i] = bytes1(uint8(value >> (i * 8)));
         }
-        vm.expectRevert();
+        vm.expectRevert(U256.InvalidU256Length.selector);
         u256Wrapper.decode(truncated);
     }
 
     function testMalformedEmpty_U32() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(U32.InvalidU32Length.selector);
         u32Wrapper.decode(data);
     }
 
     function testMalformedEmpty_U256() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(U256.InvalidU256Length.selector);
         u256Wrapper.decode(data);
     }
 }

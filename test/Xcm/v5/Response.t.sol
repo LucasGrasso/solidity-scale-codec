@@ -45,6 +45,7 @@ import {
     MaybeErrorCodeTooLong
 } from "../../../src/Xcm/v3/MaybeErrorCode/MaybeErrorCode.sol";
 import {Test} from "forge-std/Test.sol";
+import {XcmErrorCodec} from "../../../src/Xcm/v5/XcmError/XcmErrorCodec.sol";
 
 contract ResponseWrapper {
     function decode(bytes memory data) external pure returns (Response memory) {
@@ -198,22 +199,24 @@ contract ResponseTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidResponseLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidResponseVariant.selector, 7)
+        );
         wrapper.decode(hex"07");
     }
 
     function testDecodeRevertsOnTruncatedVersion() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidResponseLength.selector);
         wrapper.decode(hex"0301");
     }
 
     function testDecodeRevertsOnTruncatedExecutionResult() public {
-        vm.expectRevert();
+        vm.expectRevert(XcmErrorCodec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"0201050000");
     }
 }

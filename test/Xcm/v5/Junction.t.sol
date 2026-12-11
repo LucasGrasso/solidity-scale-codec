@@ -32,6 +32,7 @@ import {
     kusama
 } from "../../../src/Xcm/v5/NetworkId/NetworkId.sol";
 import {Test} from "forge-std/Test.sol";
+import {UnsignedUtils} from "../../../src/Utils/UnsignedUtils.sol";
 
 contract JunctionWrapper {
     function decode(
@@ -185,7 +186,13 @@ contract JunctionTest is Test {
 
     function testDecodeRevertsOnParachainIdAboveU32() public {
         // Parachain(2^32): compact big-integer mode, 5-byte payload.
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UnsignedUtils.NumberTooLarge.selector,
+                4294967296,
+                4294967295
+            )
+        );
         wrapper.decode(hex"00070000000001");
     }
 }

@@ -33,6 +33,7 @@ import {
 } from "../../../src/Xcm/v5/WildAsset/WildAsset.sol";
 import {Location, parent} from "../../../src/Xcm/v5/Location/Location.sol";
 import {Test} from "forge-std/Test.sol";
+import {AssetFilterCodec} from "../../../src/Xcm/v5/AssetFilter/AssetFilterCodec.sol";
 
 contract AssetTransferFilterWrapper {
     function decode(
@@ -127,17 +128,22 @@ contract AssetTransferFilterTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidAssetTransferFilterLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                Codec.InvalidAssetTransferFilterVariant.selector,
+                3
+            )
+        );
         wrapper.decode(hex"03");
     }
 
     function testDecodeRevertsOnTruncatedVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(AssetFilterCodec.InvalidAssetFilterLength.selector);
         wrapper.decode(hex"00");
     }
 }

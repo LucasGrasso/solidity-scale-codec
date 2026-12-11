@@ -16,6 +16,7 @@ import {AssetId} from "../../../src/Xcm/v5/AssetId/AssetId.sol";
 import {parent} from "../../../src/Xcm/v5/Location/Location.sol";
 import {WildFungibility} from "../../../src/Xcm/v5/WildFungibility/WildFungibility.sol";
 import {Test} from "forge-std/Test.sol";
+import {AssetIdCodec} from "../../../src/Xcm/v5/AssetId/AssetIdCodec.sol";
 
 contract WildAssetWrapper {
     function decode(
@@ -81,17 +82,19 @@ contract WildAssetTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidWildAssetLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidWildAssetVariant.selector, 4)
+        );
         wrapper.decode(hex"04");
     }
 
     function testDecodeRevertsOnTruncatedAllOfPayload() public {
-        vm.expectRevert();
+        vm.expectRevert(AssetIdCodec.InvalidAssetIdLength.selector);
         wrapper.decode(hex"01");
     }
 }

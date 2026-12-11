@@ -24,6 +24,7 @@ import {
 } from "../../../src/Xcm/v5/Junctions/Junctions.sol";
 import {JunctionsCodec as Codec} from "../../../src/Xcm/v5/Junctions/JunctionsCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {LittleEndianU8} from "../../../src/LittleEndian/LittleEndianU8.sol";
 
 contract JunctionsWrapper {
     function decode(
@@ -139,12 +140,14 @@ contract JunctionsTest is Test {
     }
 
     function testDecodeRevertsOnTruncatedInnerPayload() public {
-        vm.expectRevert();
+        vm.expectRevert(LittleEndianU8.OffsetOutOfBounds.selector);
         wrapper.decode(hex"0100");
     }
 
     function testFactoryRevertsOnTooManyJunctions() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidJunctionsCount.selector, 9)
+        );
         wrapper.makeFromJunctionArray(9);
     }
 }

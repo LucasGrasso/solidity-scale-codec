@@ -11,6 +11,7 @@ import {HintCodec as Codec} from "../../../src/Xcm/v5/Hint/HintCodec.sol";
 import {Location, parent} from "../../../src/Xcm/v5/Location/Location.sol";
 import {Junctions, here} from "../../../src/Xcm/v5/Junctions/Junctions.sol";
 import {Test} from "forge-std/Test.sol";
+import {LocationCodec} from "../../../src/Xcm/v5/Location/LocationCodec.sol";
 
 contract HintWrapper {
     function decode(bytes memory data) external pure returns (Hint memory) {
@@ -46,17 +47,19 @@ contract HintTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidHintLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidHintVariant.selector, 1)
+        );
         wrapper.decode(hex"01");
     }
 
     function testDecodeRevertsOnTruncatedLocation() public {
-        vm.expectRevert();
+        vm.expectRevert(LocationCodec.InvalidLocationLength.selector);
         wrapper.decode(hex"00");
     }
 }

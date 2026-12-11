@@ -319,12 +319,14 @@ contract XcmErrorTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidXcmErrorVariant.selector, 41)
+        );
         wrapper.decode(hex"29");
     }
 
@@ -378,12 +380,12 @@ contract XcmErrorTest is Test {
     }
 
     function testDecodeRevertsOnTruncatedTrapPayload() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"15");
     }
 
     function testDecodeRevertsOnTruncatedTrapPayload2() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"150102030405");
     }
 }

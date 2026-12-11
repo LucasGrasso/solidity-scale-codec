@@ -17,6 +17,7 @@ import {
 import {LocationCodec as Codec} from "../../../src/Xcm/v5/Location/LocationCodec.sol";
 import {NetworkId, polkadot} from "../../../src/Xcm/v5/NetworkId/NetworkId.sol";
 import {Test} from "forge-std/Test.sol";
+import {JunctionsCodec} from "../../../src/Xcm/v5/Junctions/JunctionsCodec.sol";
 
 contract LocationWrapper {
     function decode(
@@ -77,7 +78,12 @@ contract LocationTest is Test {
     }
 
     function testDecodeRevertsOnInvalidInteriorCount() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                JunctionsCodec.InvalidJunctionsCount.selector,
+                9
+            )
+        );
         wrapper.decode(hex"0009");
     }
 }

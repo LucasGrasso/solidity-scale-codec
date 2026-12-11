@@ -11,6 +11,8 @@ import {
     fungible,
     FungibleParams
 } from "../../../src/Xcm/v5/Fungibility/Fungibility.sol";
+import {Compact} from "../../../src/Scale/Compact/Compact.sol";
+import {AssetCodec} from "../../../src/Xcm/v5/Asset/AssetCodec.sol";
 
 contract AssetsWrapper {
     function decode(bytes memory data) external pure returns (Assets memory) {
@@ -56,19 +58,19 @@ contract AssetsTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidAssetsLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnTruncatedCount() public {
         // Valid count prefix but no asset data
-        vm.expectRevert();
+        vm.expectRevert(AssetCodec.InvalidAssetLength.selector);
         wrapper.decode(hex"04");
     }
 
     function testDecodeRevertsOnTruncatedAsset() public {
         // Count of 1 but no asset data
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(hex"01");
     }
 }

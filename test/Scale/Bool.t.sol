@@ -64,7 +64,7 @@ contract BoolTest is Test {
 
     function testMalformedEmpty() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Bool.InvalidBoolLength.selector);
         wrapper.decode(data);
     }
 

@@ -15,6 +15,8 @@ import {
 } from "../../../src/Xcm/v5/Fungibility/Fungibility.sol";
 import {FungibilityCodec as Codec} from "../../../src/Xcm/v5/Fungibility/FungibilityCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {UnsignedUtils} from "../../../src/Utils/UnsignedUtils.sol";
+import {AssetInstanceCodec} from "../../../src/Xcm/v5/AssetInstance/AssetInstanceCodec.sol";
 
 contract FungibilityWrapper {
     function decode(
@@ -74,7 +76,13 @@ contract FungibilityTest is Test {
 
     // 2^128 as a 17-byte compact: one more than polkadot-sdk's `u128` amount can hold.
     function testDecodeRevertsOnAmountAboveU128() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UnsignedUtils.NumberTooLarge.selector,
+                340282366920938463463374607431768211456,
+                340282366920938463463374607431768211455
+            )
+        );
         wrapper.decode(
             hex"00"
             hex"37"
@@ -83,7 +91,7 @@ contract FungibilityTest is Test {
     }
 
     function testDecodeRevertsOnTruncatedNonFungiblePayload() public {
-        vm.expectRevert();
+        vm.expectRevert(AssetInstanceCodec.InvalidAssetInstanceLength.selector);
         wrapper.decode(hex"01");
     }
 }

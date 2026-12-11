@@ -54,13 +54,13 @@ contract BytesTest is Test {
 
     function testMalformedTruncatedLength() public {
         bytes memory data = hex"280102030405";
-        vm.expectRevert();
+        vm.expectRevert(Bytes.InvalidBytesLength.selector);
         wrapper.decode(data);
     }
 
     function testMalformedEmpty() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(data);
     }
 

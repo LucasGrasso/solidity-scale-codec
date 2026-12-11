@@ -35,6 +35,9 @@ jobs:
       - run: npm ci
       - run: npm run lint:solhint
       - run: npm run format:prettier:check
+      # A bare expectRevert passes on any revert, including one for a different reason.
+      - name: Every expected revert names its error
+        run: "! grep -rn --include='*.sol' 'vm.expectRevert()' test"
 
   generated-code:
     runs-on: ubuntu-latest

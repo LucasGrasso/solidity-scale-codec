@@ -6,7 +6,8 @@ pragma solidity ^0.8.28;
 //   - decoding and re-encoding must reproduce the reference bytes,
 //   - every field returned by the `as*` helpers must match the reference field with the same name,
 //     compared through its standalone SCALE encoding, wrapped as `Vec<u8>`, and
-//   - building the value again with its constructor must give the reference bytes.
+//   - building the value again with its constructor must give the reference bytes, and
+//   - the `as*` helper must reject the payload with one more byte at its end.
 // The payloads of these enums are opaque bytes elsewhere, so only these tests check their fields.
 
 import {Test} from "forge-std/Test.sol";
@@ -159,6 +160,14 @@ contract XcmErrorFields {
             fields,
             rebuilt
         );
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (XcmError memory x, ) = XcmErrorCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
     }
 
     function _f(bytes memory field) private pure returns (bytes memory) {
@@ -662,6 +671,14 @@ contract AssetInstanceFields {
         );
     }
 
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (AssetInstance memory x, ) = AssetInstanceCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
+    }
+
     function _f(bytes memory field) private pure returns (bytes memory) {
         return Bytes.encode(field);
     }
@@ -740,6 +757,14 @@ contract FungibilityFields {
         );
     }
 
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (Fungibility memory x, ) = FungibilityCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
+    }
+
     function _f(bytes memory field) private pure returns (bytes memory) {
         return Bytes.encode(field);
     }
@@ -791,6 +816,14 @@ contract WildAssetFields {
             fields,
             rebuilt
         );
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (WildAsset memory x, ) = WildAssetCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
     }
 
     function _f(bytes memory field) private pure returns (bytes memory) {
@@ -864,6 +897,14 @@ contract AssetFilterFields {
         );
     }
 
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (AssetFilter memory x, ) = AssetFilterCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
+    }
+
     function _f(bytes memory field) private pure returns (bytes memory) {
         return Bytes.encode(field);
     }
@@ -915,6 +956,16 @@ contract AssetTransferFilterFields {
             fields,
             rebuilt
         );
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (AssetTransferFilter memory x, ) = AssetTransferFilterCodec.decode(
+            data
+        );
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
     }
 
     function _f(bytes memory field) private pure returns (bytes memory) {
@@ -981,6 +1032,14 @@ contract BodyIdFields {
             fields,
             rebuilt
         );
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (BodyId memory x, ) = BodyIdCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
     }
 
     function _f(bytes memory field) private pure returns (bytes memory) {
@@ -1068,6 +1127,14 @@ contract BodyPartFields {
         );
     }
 
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (BodyPart memory x, ) = BodyPartCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
+    }
+
     function _f(bytes memory field) private pure returns (bytes memory) {
         return Bytes.encode(field);
     }
@@ -1150,6 +1217,14 @@ contract HintFields {
         );
     }
 
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (Hint memory x, ) = HintCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
+    }
+
     function _f(bytes memory field) private pure returns (bytes memory) {
         return Bytes.encode(field);
     }
@@ -1194,6 +1269,14 @@ contract WeightLimitFields {
             fields,
             rebuilt
         );
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (WeightLimit memory x, ) = WeightLimitCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _read(x);
     }
 
     function _f(bytes memory field) private pure returns (bytes memory) {
@@ -1291,6 +1374,109 @@ contract DifferentialEnumsTest is Test {
 
     function testWeightLimitMatchesReference() public view {
         _checkSection(".weightLimits", 2, weightLimitFields.check);
+    }
+
+    function testXcmErrorAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".xcmErrors",
+            xcmErrorFields.readPadded,
+            XcmErrorCodec.InvalidXcmErrorPayload.selector
+        );
+    }
+
+    function testAssetInstanceAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".assetInstances",
+            assetInstanceFields.readPadded,
+            AssetInstanceCodec.InvalidAssetInstancePayload.selector
+        );
+    }
+
+    function testFungibilityAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".fungibilities",
+            fungibilityFields.readPadded,
+            FungibilityCodec.InvalidFungibilityPayload.selector
+        );
+    }
+
+    function testWildAssetAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".wildAssets",
+            wildAssetFields.readPadded,
+            WildAssetCodec.InvalidWildAssetPayload.selector
+        );
+    }
+
+    function testAssetFilterAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".assetFilters",
+            assetFilterFields.readPadded,
+            AssetFilterCodec.InvalidAssetFilterPayload.selector
+        );
+    }
+
+    function testAssetTransferFilterAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".assetTransferFilters",
+            assetTransferFilterFields.readPadded,
+            AssetTransferFilterCodec.InvalidAssetTransferFilterPayload.selector
+        );
+    }
+
+    function testBodyIdAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".bodyIds",
+            bodyIdFields.readPadded,
+            BodyIdCodec.InvalidBodyIdPayload.selector
+        );
+    }
+
+    function testBodyPartAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".bodyParts",
+            bodyPartFields.readPadded,
+            BodyPartCodec.InvalidBodyPartPayload.selector
+        );
+    }
+
+    function testHintAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".hints",
+            hintFields.readPadded,
+            HintCodec.InvalidHintPayload.selector
+        );
+    }
+
+    function testWeightLimitAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".weightLimits",
+            weightLimitFields.readPadded,
+            WeightLimitCodec.InvalidWeightLimitPayload.selector
+        );
+    }
+    /// @dev Every case, with one byte added to its payload, must be rejected by its `as*` helper.
+    function _checkPadded(
+        string memory section,
+        function(bytes memory) external pure padded,
+        bytes4 payloadError
+    ) private view {
+        bytes[] memory encoded = vm.parseJsonBytesArray(
+            vm.readFile(FIXTURES),
+            string.concat(section, ".encoded")
+        );
+        for (uint256 i = 0; i < encoded.length; ++i) {
+            (bool ok, bytes memory result) = address(padded.address).staticcall(
+                abi.encodeCall(padded, (encoded[i]))
+            );
+            string memory context = string.concat(
+                section,
+                " case ",
+                vm.toString(i)
+            );
+            assertFalse(ok, context);
+            assertEq(bytes4(result), payloadError, context);
+        }
     }
 
     /// @param variants The number of variants; cases are grouped by wire index.

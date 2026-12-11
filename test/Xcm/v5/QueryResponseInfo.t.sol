@@ -8,6 +8,7 @@ import {Junctions, here} from "../../../src/Xcm/v5/Junctions/Junctions.sol";
 import {Weight} from "../../../src/Xcm/v5/Weight/Weight.sol";
 import {QueryId} from "../../../src/Xcm/v5/Types/QueryId.sol";
 import {Test} from "forge-std/Test.sol";
+import {Compact} from "../../../src/Scale/Compact/Compact.sol";
 
 contract QueryResponseInfoWrapper {
     function decode(
@@ -52,17 +53,19 @@ contract QueryResponseInfoTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidQueryResponseInfoLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnTruncatedQueryId() public {
-        vm.expectRevert();
-        wrapper.decode(hex"0001020304");
+        // destination Here, then a two-byte compact with only its first byte.
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.decode(hex"000001");
     }
 
     function testDecodeRevertsOnTruncatedWeight() public {
-        vm.expectRevert();
-        wrapper.decode(hex"002a000000000000");
+        // destination Here, query 1, then a weight with `ref_time` and no `proof_size`.
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.decode(hex"00000404");
     }
 }

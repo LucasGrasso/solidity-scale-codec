@@ -4,6 +4,8 @@ pragma solidity ^0.8.28;
 import {Weight} from "../../../src/Xcm/v5/Weight/Weight.sol";
 import {WeightCodec as Codec} from "../../../src/Xcm/v5/Weight/WeightCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {UnsignedUtils} from "../../../src/Utils/UnsignedUtils.sol";
+import {Compact} from "../../../src/Scale/Compact/Compact.sol";
 
 contract WeightWrapper {
     function decode(bytes memory data) external pure returns (Weight memory) {
@@ -49,18 +51,24 @@ contract WeightTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidWeightLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnTruncatedInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(hex"30");
     }
 
     function testDecodeRevertsOnRefTimeAboveU64() public {
         // refTime = 2^64: compact big-integer mode, 9-byte payload.
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UnsignedUtils.NumberTooLarge.selector,
+                18446744073709551616,
+                18446744073709551615
+            )
+        );
         wrapper.decode(
             hex"17000000000000000001"
             hex"00"

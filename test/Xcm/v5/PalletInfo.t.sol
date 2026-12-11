@@ -4,6 +4,8 @@ pragma solidity ^0.8.28;
 import {PalletInfo} from "../../../src/Xcm/v5/PalletInfo/PalletInfo.sol";
 import {PalletInfoCodec as Codec} from "../../../src/Xcm/v5/PalletInfo/PalletInfoCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {Bytes} from "../../../src/Scale/Bytes/Bytes.sol";
+import {Compact} from "../../../src/Scale/Compact/Compact.sol";
 
 contract PalletInfoWrapper {
     function decode(
@@ -66,17 +68,19 @@ contract PalletInfoTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidPalletInfoLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnTruncatedIndex() public {
-        vm.expectRevert();
-        wrapper.decode(hex"0500");
+        // A two-byte compact with only its first byte.
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
+        wrapper.decode(hex"01");
     }
 
     function testDecodeRevertsOnTruncatedName() public {
-        vm.expectRevert();
-        wrapper.decode(hex"050000000105");
+        // index 1, then a name of 2 bytes with only 1 present.
+        vm.expectRevert(Bytes.InvalidBytesLength.selector);
+        wrapper.decode(hex"040861");
     }
 }
