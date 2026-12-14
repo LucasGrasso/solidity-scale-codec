@@ -45,8 +45,12 @@ library XcmCodec {
                 data,
                 cursor
             );
-            cursor += size;
-            total += count;
+            // Neither can overflow: sizing keeps `cursor` within `data`, and `total` is checked below.
+            // Checked additions here stop the optimizer from inlining the calls in this loop.
+            unchecked {
+                cursor += size;
+                total += count;
+            }
             if (total > MAX_INSTRUCTIONS_TO_DECODE)
                 revert TooManyInstructions(total);
         }

@@ -60,8 +60,12 @@ export class NestingCodegen {
         uint256 total;
         for (uint256 i = 0; i < length; ++i) {
             (uint256 size, uint256 count) = ${itemCodec}.sizeAndCountAt(data, cursor);
-            cursor += size;
-            total += count;
+            // Neither can overflow: sizing keeps \`cursor\` within \`data\`, and \`total\` is checked below.
+            // Checked additions here stop the optimizer from inlining the calls in this loop.
+            unchecked {
+                cursor += size;
+                total += count;
+            }
             ${check("total")}
         }
         return cursor - offset;
@@ -149,8 +153,11 @@ export class NestingCodegen {
         uint256 cursor = offset + n;
         for (uint256 i = 0; i < length; ++i) {
             (uint256 itemSize, uint256 itemCount) = _sizeAndCountAt(data, cursor, depth);
-            cursor += itemSize;
-            count += itemCount;
+            // Neither can overflow: sizing keeps \`cursor\` within \`data\`, and \`count\` is checked below.
+            unchecked {
+                cursor += itemSize;
+                count += itemCount;
+            }
             if (count > ${total.constant.name}) ${revert(total.error, payloadErr, "count")}
         }
         size = cursor - offset;

@@ -1281,8 +1281,11 @@ library InstructionCodec {
                 cursor,
                 depth
             );
-            cursor += itemSize;
-            count += itemCount;
+            // Neither can overflow: sizing keeps `cursor` within `data`, and `count` is checked below.
+            unchecked {
+                cursor += itemSize;
+                count += itemCount;
+            }
             if (count > MAX_INSTRUCTIONS_TO_DECODE)
                 revert TooManyInstructions(count);
         }
