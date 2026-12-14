@@ -37,13 +37,13 @@ contract AddressTest is Test {
 
     function testMalformedTruncated() public {
         bytes memory data = hex"01020304";
-        vm.expectRevert();
+        vm.expectRevert(Address.InvalidAddressLength.selector);
         wrapper.decode(data);
     }
 
     function testMalformedEmpty() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Address.InvalidAddressLength.selector);
         wrapper.decode(data);
     }
 }

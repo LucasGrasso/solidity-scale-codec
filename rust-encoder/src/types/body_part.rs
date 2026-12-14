@@ -1,6 +1,6 @@
 use staging_xcm::v5::BodyPart;
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     vec![

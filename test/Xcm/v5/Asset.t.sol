@@ -17,6 +17,7 @@ import {
     NonFungibleParams
 } from "../../../src/Xcm/v5/Fungibility/Fungibility.sol";
 import {Test} from "forge-std/Test.sol";
+import {FungibilityCodec} from "../../../src/Xcm/v5/Fungibility/FungibilityCodec.sol";
 
 contract AssetWrapper {
     function decode(
@@ -75,12 +76,17 @@ contract AssetTest is Test {
     }
 
     function testDecodeRevertsOnMissingFungibility() public {
-        vm.expectRevert();
+        vm.expectRevert(FungibilityCodec.InvalidFungibilityLength.selector);
         wrapper.decode(hex"0100");
     }
 
     function testDecodeRevertsOnInvalidFungibilityVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                FungibilityCodec.InvalidFungibilityVariant.selector,
+                255
+            )
+        );
         wrapper.decode(hex"0100ff");
     }
 }

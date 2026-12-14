@@ -15,6 +15,7 @@ import {
 } from "../../../src/Xcm/v5/BodyPart/BodyPart.sol";
 import {BodyPartCodec as Codec} from "../../../src/Xcm/v5/BodyPart/BodyPartCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {Compact} from "../../../src/Scale/Compact/Compact.sol";
 
 contract BodyPartWrapper {
     function decode(
@@ -86,7 +87,7 @@ contract BodyPartTest is Test {
     }
 
     function testDecodeRevertsOnTruncatedFractionPayload() public {
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         wrapper.decode(hex"0204");
     }
 }

@@ -21,6 +21,7 @@ pub mod weight;
 pub mod weight_limit;
 pub mod wild_asset;
 pub mod wild_fungibility;
+pub mod xcm;
 pub mod xcm_error;
 
 use common::Example;
@@ -51,6 +52,7 @@ pub fn all_samples() -> Vec<Example> {
     samples.extend(response::samples());
     samples.extend(xcm_error::samples());
     samples.extend(instruction::samples());
+    samples.extend(xcm::samples());
 
     samples
 }

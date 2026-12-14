@@ -1,4 +1,4 @@
-//! Seeded random XCM v5 values for the differential tests in `test/Xcm/Differential.t.sol`.
+//! Seeded random XCM v5 values for the differential tests in `test/Xcm/Differential*.t.sol`.
 //!
 //! Each case carries the reference wire encoding (`encoded`) and, separately, each named field
 //! in a fixed form (`fields`): the field's standalone SCALE encoding, wrapped as `Vec<u8>`.
@@ -22,6 +22,12 @@ const INSTRUCTION_VARIANTS: usize = 52;
 const JUNCTION_VARIANTS: usize = 10;
 const NETWORK_VARIANTS: usize = 8;
 const RESPONSE_VARIANTS: usize = 6;
+const XCM_ERROR_VARIANTS: usize = 41;
+const ASSET_INSTANCE_VARIANTS: usize = 6;
+const WILD_ASSET_VARIANTS: usize = 4;
+const ASSET_TRANSFER_FILTER_VARIANTS: usize = 3;
+const BODY_ID_VARIANTS: usize = 10;
+const BODY_PART_VARIANTS: usize = 5;
 /// Nesting below the outermost program. Kept small so that cases stay within decoding limits.
 const MAX_NESTING: usize = 2;
 
@@ -130,7 +136,12 @@ fn any_network_id(r: &mut Rng) -> NetworkId {
 }
 
 fn body_id(r: &mut Rng) -> BodyId {
-    match r.below(10) {
+    let variant = r.below(BODY_ID_VARIANTS);
+    body_id_of(r, variant)
+}
+
+fn body_id_of(r: &mut Rng, variant: usize) -> BodyId {
+    match variant {
         0 => BodyId::Unit,
         1 => BodyId::Moniker(r.array()),
         2 => BodyId::Index(r.u32()),
@@ -145,7 +156,12 @@ fn body_id(r: &mut Rng) -> BodyId {
 }
 
 fn body_part(r: &mut Rng) -> BodyPart {
-    match r.below(5) {
+    let variant = r.below(BODY_PART_VARIANTS);
+    body_part_of(r, variant)
+}
+
+fn body_part_of(r: &mut Rng, variant: usize) -> BodyPart {
+    match variant {
         0 => BodyPart::Voice,
         1 => BodyPart::Members { count: r.u32() },
         2 => BodyPart::Fraction {
@@ -181,7 +197,8 @@ fn junction(r: &mut Rng, variant: usize) -> Junction {
         4 => Junction::PalletInstance(r.u8()),
         5 => Junction::GeneralIndex(r.u128()),
         6 => Junction::GeneralKey {
-            length: 1 + r.below(32) as u8,
+            // Any length decodes, also outside 1 to 32.
+            length: r.u8(),
             data: r.array(),
         },
         7 => Junction::OnlyChild,
@@ -213,7 +230,12 @@ fn location(r: &mut Rng) -> Location {
 }
 
 fn asset_instance(r: &mut Rng) -> AssetInstance {
-    match r.below(6) {
+    let variant = r.below(ASSET_INSTANCE_VARIANTS);
+    asset_instance_of(r, variant)
+}
+
+fn asset_instance_of(r: &mut Rng, variant: usize) -> AssetInstance {
+    match variant {
         0 => AssetInstance::Undefined,
         1 => AssetInstance::Index(r.u128()),
         2 => AssetInstance::Array4(r.array()),
@@ -223,14 +245,18 @@ fn asset_instance(r: &mut Rng) -> AssetInstance {
     }
 }
 
+fn fungibility_of(r: &mut Rng, variant: usize) -> Fungibility {
+    match variant {
+        // A fungible amount of zero is invalid.
+        0 => Fungibility::Fungible(r.u128().max(1)),
+        _ => Fungibility::NonFungible(asset_instance(r)),
+    }
+}
+
 fn asset(r: &mut Rng) -> Asset {
     let id = AssetId(location(r));
-    let fun = if r.flag() {
-        // A fungible amount of zero is invalid.
-        Fungibility::Fungible(r.u128().max(1))
-    } else {
-        Fungibility::NonFungible(asset_instance(r))
-    };
+    let variant = if r.flag() { 0 } else { 1 };
+    let fun = fungibility_of(r, variant);
     Asset { id, fun }
 }
 
@@ -248,25 +274,45 @@ fn wild_fungibility(r: &mut Rng) -> WildFungibility {
     }
 }
 
-fn asset_filter(r: &mut Rng) -> AssetFilter {
-    match r.below(5) {
-        0 => AssetFilter::Definite(assets(r)),
-        1 => AssetFilter::Wild(WildAsset::All),
-        2 => AssetFilter::Wild(WildAsset::AllOf {
+fn wild_asset_of(r: &mut Rng, variant: usize) -> WildAsset {
+    match variant {
+        0 => WildAsset::All,
+        1 => WildAsset::AllOf {
             id: AssetId(location(r)),
             fun: wild_fungibility(r),
-        }),
-        3 => AssetFilter::Wild(WildAsset::AllCounted(r.u32())),
-        _ => AssetFilter::Wild(WildAsset::AllOfCounted {
+        },
+        2 => WildAsset::AllCounted(r.u32()),
+        _ => WildAsset::AllOfCounted {
             id: AssetId(location(r)),
             fun: wild_fungibility(r),
             count: r.u32(),
-        }),
+        },
     }
 }
 
+fn asset_filter_of(r: &mut Rng, variant: usize) -> AssetFilter {
+    match variant {
+        0 => AssetFilter::Definite(assets(r)),
+        _ => {
+            let wild = r.below(WILD_ASSET_VARIANTS);
+            AssetFilter::Wild(wild_asset_of(r, wild))
+        }
+    }
+}
+
+fn asset_filter(r: &mut Rng) -> AssetFilter {
+    // Wild filters have four kinds, so they are drawn more often.
+    let variant = usize::from(r.below(5) != 0);
+    asset_filter_of(r, variant)
+}
+
 fn asset_transfer_filter(r: &mut Rng) -> AssetTransferFilter {
-    match r.below(3) {
+    let variant = r.below(ASSET_TRANSFER_FILTER_VARIANTS);
+    asset_transfer_filter_of(r, variant)
+}
+
+fn asset_transfer_filter_of(r: &mut Rng, variant: usize) -> AssetTransferFilter {
+    match variant {
         0 => AssetTransferFilter::Teleport(asset_filter(r)),
         1 => AssetTransferFilter::ReserveDeposit(asset_filter(r)),
         _ => AssetTransferFilter::ReserveWithdraw(asset_filter(r)),
@@ -278,10 +324,20 @@ fn weight(r: &mut Rng) -> Weight {
 }
 
 fn weight_limit(r: &mut Rng) -> WeightLimit {
-    if r.flag() {
-        WeightLimit::Unlimited
-    } else {
-        WeightLimit::Limited(weight(r))
+    let variant = r.below(2);
+    weight_limit_of(r, variant)
+}
+
+fn weight_limit_of(r: &mut Rng, variant: usize) -> WeightLimit {
+    match variant {
+        0 => WeightLimit::Unlimited,
+        _ => WeightLimit::Limited(weight(r)),
+    }
+}
+
+fn hint(r: &mut Rng) -> Hint {
+    Hint::AssetClaimer {
+        location: location(r),
     }
 }
 
@@ -295,6 +351,13 @@ fn origin_kind(r: &mut Rng) -> OriginKind {
 }
 
 fn xcm_error(r: &mut Rng) -> XcmError {
+    let variant = r.below(XCM_ERROR_VARIANTS);
+    xcm_error_of(r, variant)
+}
+
+/// `variant` is the wire index. The last five have no explicit index in the Rust definition, so
+/// they follow `TooManyAssets` (35).
+fn xcm_error_of(r: &mut Rng, variant: usize) -> XcmError {
     use XcmError::*;
     let all = [
         Overflow,
@@ -333,8 +396,20 @@ fn xcm_error(r: &mut Rng) -> XcmError {
         Unanchored,
         NotDepositable,
         TooManyAssets,
+        UnhandledXcmVersion,
+        WeightLimitReached(weight(r)),
+        Barrier,
+        WeightNotComputable,
+        ExceedsStackLimit,
     ];
-    all[r.below(all.len())].clone()
+    assert_eq!(all.len(), XCM_ERROR_VARIANTS);
+    let error = all[variant].clone();
+    assert_eq!(
+        error.encode()[0] as usize,
+        variant,
+        "{error:?} is not at index {variant}"
+    );
+    error
 }
 
 fn maybe_error_code(r: &mut Rng) -> MaybeErrorCode {
@@ -551,13 +626,7 @@ fn instruction(r: &mut Rng, variant: usize, nesting: usize) -> Instruction<()> {
         },
         _ => I::SetHints {
             hints: {
-                let hints = if r.flag() {
-                    vec![Hint::AssetClaimer {
-                        location: location(r),
-                    }]
-                } else {
-                    vec![]
-                };
+                let hints = if r.flag() { vec![hint(r)] } else { vec![] };
                 hints.try_into().expect("at most one hint")
             },
         },
@@ -629,7 +698,7 @@ fn nearby_junction(r: &mut Rng, variant: usize) -> Junction {
         4 => Junction::PalletInstance(r.below(3) as u8),
         5 => Junction::GeneralIndex(nearby(r).into()),
         6 => Junction::GeneralKey {
-            length: 1 + r.below(2) as u8,
+            length: r.below(3) as u8,
             data: nearby_bytes(r),
         },
         7 => Junction::OnlyChild,
@@ -1072,6 +1141,394 @@ fn response_fields(value: &Response) -> Vec<u8> {
     }
 }
 
+fn asset_instance_fields(value: &AssetInstance) -> Vec<u8> {
+    use AssetInstance as A;
+    match value {
+        A::Undefined => fields![],
+        A::Index(index) => fields![index],
+        A::Array4(bytes) => fields![bytes],
+        A::Array8(bytes) => fields![bytes],
+        A::Array16(bytes) => fields![bytes],
+        A::Array32(bytes) => fields![bytes],
+    }
+}
+
+fn fungibility_fields(value: &Fungibility) -> Vec<u8> {
+    match value {
+        Fungibility::Fungible(amount) => fields![amount],
+        Fungibility::NonFungible(instance) => fields![instance],
+    }
+}
+
+fn wild_asset_fields(value: &WildAsset) -> Vec<u8> {
+    use WildAsset as W;
+    match value {
+        W::All => fields![],
+        W::AllOf { id, fun } => fields![id, fun],
+        W::AllCounted(count) => fields![count],
+        W::AllOfCounted { id, fun, count } => fields![id, fun, count],
+    }
+}
+
+fn asset_filter_fields(value: &AssetFilter) -> Vec<u8> {
+    match value {
+        AssetFilter::Definite(assets) => fields![assets],
+        AssetFilter::Wild(wild) => fields![wild],
+    }
+}
+
+fn asset_transfer_filter_fields(value: &AssetTransferFilter) -> Vec<u8> {
+    use AssetTransferFilter as T;
+    match value {
+        T::Teleport(filter) | T::ReserveDeposit(filter) | T::ReserveWithdraw(filter) => {
+            fields![filter]
+        }
+    }
+}
+
+fn body_id_fields(value: &BodyId) -> Vec<u8> {
+    match value {
+        BodyId::Moniker(name) => fields![name],
+        BodyId::Index(index) => fields![index],
+        _ => fields![],
+    }
+}
+
+fn body_part_fields(value: &BodyPart) -> Vec<u8> {
+    use BodyPart as B;
+    match value {
+        B::Voice => fields![],
+        B::Members { count } => fields![count],
+        B::Fraction { nom, denom }
+        | B::AtLeastProportion { nom, denom }
+        | B::MoreThanProportion { nom, denom } => fields![nom, denom],
+    }
+}
+
+fn hint_fields(value: &Hint) -> Vec<u8> {
+    match value {
+        Hint::AssetClaimer { location } => fields![location],
+    }
+}
+
+fn weight_limit_fields(value: &WeightLimit) -> Vec<u8> {
+    match value {
+        WeightLimit::Unlimited => fields![],
+        WeightLimit::Limited(weight) => fields![weight],
+    }
+}
+
+fn xcm_error_fields(value: &XcmError) -> Vec<u8> {
+    match value {
+        XcmError::Trap(code) => fields![code],
+        XcmError::WeightLimitReached(weight) => fields![weight],
+        _ => fields![],
+    }
+}
+
+// ===== Limits and depth, decided by the reference decoder =====
+//
+// Each case is a program and the reference verdict: whether `Xcm` decodes with the depth limit
+// that applies on chain. The "fields" entry is `[accepted, label]`, where the label names the case
+// so that the Solidity test can expect the right error.
+
+fn x1() -> Junctions {
+    Junctions::from([Junction::Parachain(1)])
+}
+
+fn here_asset(index: u32) -> Asset {
+    Asset {
+        id: AssetId(Location::new(0, [Junction::Parachain(index)])),
+        fun: Fungibility::Fungible(1),
+    }
+}
+
+fn verdict(program: &[u8]) -> bool {
+    Xcm::<()>::decode_all_with_depth_limit(MAX_XCM_DECODE_DEPTH, &mut &program[..]).is_ok()
+}
+
+/// A program of one instruction, given as its encoding.
+fn single(instruction: Vec<u8>) -> Vec<u8> {
+    let mut out = parity_scale_codec::Compact(1u32).encode();
+    out.extend(instruction);
+    out
+}
+
+/// List limits that the Rust types enforce only when decoding, at the limit and one above.
+/// Labels: 0 `MAX_ITEMS_IN_ASSETS`, 1 `MaxAssetTransferFilters`, 2 `HintNumVariants`.
+fn limit_cases() -> Section {
+    let mut out = Section {
+        name: "limits",
+        encoded: Vec::new(),
+        fields: Vec::new(),
+    };
+    let mut push = |label: u8, program: Vec<u8>, expected: bool| {
+        let accepted = verdict(&program);
+        assert_eq!(
+            accepted, expected,
+            "limit case {label} has an unexpected verdict"
+        );
+        out.encoded.push(program);
+        out.fields.push(vec![u8::from(accepted), label]);
+    };
+    let max_assets = staging_xcm::v5::MAX_ITEMS_IN_ASSETS;
+    for count in [max_assets - 1, max_assets, max_assets + 1] {
+        // A `Vec` encodes as `Assets` does, without its bound. Distinct, sorted IDs.
+        let list: Vec<Asset> = (0..count as u32).map(here_asset).collect();
+        let program = single([vec![0u8], list.encode()].concat());
+        push(0, program, count <= max_assets);
+    }
+    let max_filters =
+        <staging_xcm::v5::MaxAssetTransferFilters as bounded_collections::Get<u32>>::get();
+    for count in [max_filters, max_filters + 1] {
+        let filters: Vec<AssetTransferFilter> = (0..count)
+            .map(|_| AssetTransferFilter::Teleport(AssetFilter::Wild(WildAsset::All)))
+            .collect();
+        let instruction = [
+            vec![49u8],
+            Location::parent().encode(),
+            None::<AssetTransferFilter>.encode(),
+            false.encode(),
+            filters.encode(),
+            Xcm::<()>(vec![]).encode(),
+        ]
+        .concat();
+        push(1, single(instruction), count <= max_filters);
+    }
+    let max_hints = <staging_xcm::v5::HintNumVariants as bounded_collections::Get<u32>>::get();
+    for count in [max_hints, max_hints + 1] {
+        let hints: Vec<Hint> = (0..count)
+            .map(|_| Hint::AssetClaimer {
+                location: Location::here(),
+            })
+            .collect();
+        push(
+            2,
+            single([vec![51u8], hints.encode()].concat()),
+            count <= max_hints,
+        );
+    }
+    out
+}
+
+/// `DescendOrigin(X1(GeneralKey { length, .. }))` with lengths in and outside 1 to 32, all of which the
+/// reference decodes: so must the Solidity library.
+fn general_key_cases() -> Section {
+    let mut out = Section {
+        name: "generalKeys",
+        encoded: Vec::new(),
+        fields: Vec::new(),
+    };
+    for length in [0u8, 1, 31, 32, 33, 255] {
+        let key = Junction::GeneralKey {
+            length,
+            data: [0xab; 32],
+        };
+        let program = Xcm::<()>(vec![Instruction::DescendOrigin([key].into())]).encode();
+        let accepted = verdict(&program);
+        assert!(accepted, "the reference accepts any GeneralKey length");
+        out.encoded.push(program);
+        out.fields.push(vec![u8::from(accepted), length]);
+    }
+    out
+}
+
+/// Instructions that add decoding levels in different ways, each holding no program.
+fn depth_leaves() -> Vec<Instruction<()>> {
+    use Instruction as I;
+    let asset = here_asset(1);
+    let location = Location::new(0, x1());
+    let wild = AssetFilter::Wild(WildAsset::AllOf {
+        id: AssetId(location.clone()),
+        fun: WildFungibility::Fungible,
+    });
+    vec![
+        I::ClearOrigin,
+        I::DescendOrigin(x1()),
+        I::WithdrawAsset(vec![asset.clone()].into()),
+        I::SetHints {
+            hints: vec![Hint::AssetClaimer {
+                location: location.clone(),
+            }]
+            .try_into()
+            .expect("one hint"),
+        },
+        I::InitiateTransfer {
+            destination: Location::here(),
+            remote_fees: Some(AssetTransferFilter::Teleport(wild.clone())),
+            preserve_origin: false,
+            assets: Default::default(),
+            remote_xcm: Xcm(vec![]),
+        },
+        I::InitiateTransfer {
+            destination: Location::here(),
+            remote_fees: None,
+            preserve_origin: false,
+            assets: vec![AssetTransferFilter::ReserveDeposit(AssetFilter::Definite(
+                vec![asset.clone()].into(),
+            ))]
+            .try_into()
+            .expect("one filter"),
+            remote_xcm: Xcm(vec![]),
+        },
+        I::ExecuteWithOrigin {
+            descendant_origin: Some(x1()),
+            xcm: Xcm(vec![]),
+        },
+        I::ExportMessage {
+            network: NetworkId::Polkadot,
+            destination: x1(),
+            xcm: Xcm(vec![]),
+        },
+        I::DepositAsset {
+            assets: wild.clone(),
+            beneficiary: location.clone(),
+        },
+        I::QueryResponse {
+            query_id: 0,
+            response: Response::Assets(vec![asset.clone()].into()),
+            max_weight: Weight::zero(),
+            querier: Some(location.clone()),
+        },
+        I::QueryResponse {
+            query_id: 0,
+            response: Response::PalletsInfo(Default::default()),
+            max_weight: Weight::zero(),
+            querier: None,
+        },
+        I::ExpectOrigin(Some(location.clone())),
+        I::UnpaidExecution {
+            weight_limit: WeightLimit::Unlimited,
+            check_origin: Some(location.clone()),
+        },
+        I::BuyExecution {
+            fees: asset.clone(),
+            weight_limit: WeightLimit::Unlimited,
+        },
+        I::ExchangeAsset {
+            give: AssetFilter::Definite(vec![asset.clone()].into()),
+            want: vec![asset].into(),
+            maximal: false,
+        },
+        I::UniversalOrigin(Junction::Plurality {
+            id: BodyId::Unit,
+            part: BodyPart::Voice,
+        }),
+        I::ReportError(QueryResponseInfo {
+            destination: location.clone(),
+            query_id: 0,
+            max_weight: Weight::zero(),
+        }),
+        I::ReportHolding {
+            response_info: QueryResponseInfo {
+                destination: Location::here(),
+                query_id: 0,
+                max_weight: Weight::zero(),
+            },
+            assets: wild,
+        },
+    ]
+}
+
+/// Instructions that hold a program, wrapping `inner`.
+fn depth_wrappers() -> Vec<fn(Xcm<()>) -> Instruction<()>> {
+    use Instruction as I;
+    vec![
+        I::SetAppendix,
+        I::SetErrorHandler,
+        |xcm| I::ExecuteWithOrigin {
+            descendant_origin: Some(x1()),
+            xcm,
+        },
+        |xcm| I::ExecuteWithOrigin {
+            descendant_origin: None,
+            xcm,
+        },
+        |xcm| I::ExportMessage {
+            network: NetworkId::Polkadot,
+            destination: Junctions::Here,
+            xcm,
+        },
+        |remote_xcm| I::InitiateTransfer {
+            destination: Location::here(),
+            remote_fees: None,
+            preserve_origin: false,
+            assets: Default::default(),
+            remote_xcm,
+        },
+        |xcm| I::TransferReserveAsset {
+            assets: Assets::new(),
+            dest: Location::here(),
+            xcm,
+        },
+        |xcm| I::DepositReserveAsset {
+            assets: AssetFilter::Wild(WildAsset::All),
+            dest: Location::here(),
+            xcm,
+        },
+        |xcm| I::InitiateReserveWithdraw {
+            assets: AssetFilter::Wild(WildAsset::All),
+            reserve: Location::here(),
+            xcm,
+        },
+        |xcm| I::InitiateTeleport {
+            assets: AssetFilter::Wild(WildAsset::All),
+            dest: Location::here(),
+            xcm,
+        },
+    ]
+}
+
+/// Programs around the depth limit: each leaf nested in `levels` `SetAppendix`es, and each wrapper
+/// nested in itself around `ClearOrigin`. Labels number the shapes: leaves first, then wrappers.
+/// Every shape is checked to switch from accepted to rejected exactly once.
+fn depth_cases() -> Section {
+    let mut out = Section {
+        name: "depth",
+        encoded: Vec::new(),
+        fields: Vec::new(),
+    };
+    let leaves = depth_leaves();
+    let wrappers = depth_wrappers();
+    let mut shapes: Vec<Box<dyn Fn(usize) -> Xcm<()>>> = Vec::new();
+    for leaf in leaves {
+        shapes.push(Box::new(move |levels| {
+            let mut program = Xcm(vec![leaf.clone()]);
+            for _ in 0..levels {
+                program = Xcm(vec![Instruction::SetAppendix(program)]);
+            }
+            program
+        }));
+    }
+    for wrap in wrappers {
+        shapes.push(Box::new(move |levels| {
+            let mut program = Xcm(vec![Instruction::ClearOrigin]);
+            for _ in 0..levels {
+                program = Xcm(vec![wrap(program)]);
+            }
+            program
+        }));
+    }
+    for (label, shape) in shapes.iter().enumerate() {
+        let mut previous = true;
+        let mut switched = false;
+        for levels in 0..=(MAX_XCM_DECODE_DEPTH as usize + 1) {
+            let program = shape(levels).encode();
+            let accepted = verdict(&program);
+            assert!(
+                previous || !accepted,
+                "shape {label} is accepted again at {levels}"
+            );
+            switched |= previous && !accepted;
+            previous = accepted;
+            out.encoded.push(program);
+            out.fields.push(vec![u8::from(accepted), label as u8]);
+        }
+        assert!(switched, "shape {label} is never rejected");
+    }
+    out
+}
+
 /// Encodes with the reference codec, checking that it decodes the result back to the same value.
 fn encode_checked<T: Encode + Decode + PartialEq + core::fmt::Debug>(value: &T) -> Vec<u8> {
     let encoded = value.encode();
@@ -1152,6 +1609,64 @@ pub fn fixtures(seed: u64) -> String {
         ),
         section("programs", PROGRAMS, |_| program(&mut r, 0), |_| Vec::new()),
         asset_lists(&mut r),
+        section(
+            "xcmErrors",
+            XCM_ERROR_VARIANTS * CASES_PER_VARIANT,
+            |case| xcm_error_of(&mut r, case / CASES_PER_VARIANT),
+            xcm_error_fields,
+        ),
+        section(
+            "assetInstances",
+            ASSET_INSTANCE_VARIANTS * CASES_PER_VARIANT,
+            |case| asset_instance_of(&mut r, case / CASES_PER_VARIANT),
+            asset_instance_fields,
+        ),
+        section(
+            "fungibilities",
+            2 * CASES_PER_VARIANT,
+            |case| fungibility_of(&mut r, case / CASES_PER_VARIANT),
+            fungibility_fields,
+        ),
+        section(
+            "wildAssets",
+            WILD_ASSET_VARIANTS * CASES_PER_VARIANT,
+            |case| wild_asset_of(&mut r, case / CASES_PER_VARIANT),
+            wild_asset_fields,
+        ),
+        section(
+            "assetFilters",
+            2 * CASES_PER_VARIANT,
+            |case| asset_filter_of(&mut r, case / CASES_PER_VARIANT),
+            asset_filter_fields,
+        ),
+        section(
+            "assetTransferFilters",
+            ASSET_TRANSFER_FILTER_VARIANTS * CASES_PER_VARIANT,
+            |case| asset_transfer_filter_of(&mut r, case / CASES_PER_VARIANT),
+            asset_transfer_filter_fields,
+        ),
+        section(
+            "bodyIds",
+            BODY_ID_VARIANTS * CASES_PER_VARIANT,
+            |case| body_id_of(&mut r, case / CASES_PER_VARIANT),
+            body_id_fields,
+        ),
+        section(
+            "bodyParts",
+            BODY_PART_VARIANTS * CASES_PER_VARIANT,
+            |case| body_part_of(&mut r, case / CASES_PER_VARIANT),
+            body_part_fields,
+        ),
+        section("hints", CASES_PER_VARIANT, |_| hint(&mut r), hint_fields),
+        section(
+            "weightLimits",
+            2 * CASES_PER_VARIANT,
+            |case| weight_limit_of(&mut r, case / CASES_PER_VARIANT),
+            weight_limit_fields,
+        ),
+        limit_cases(),
+        depth_cases(),
+        general_key_cases(),
     ];
 
     let body: Vec<_> = sections

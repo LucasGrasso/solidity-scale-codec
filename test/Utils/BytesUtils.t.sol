@@ -94,10 +94,9 @@ contract BytesUtilsTest is Test {
     }
 
     function test_copy_revert_overflow_fromPlusCount() public {
-        // from + count overflows uint256 → Solidity 0.8 panics before our check,
-        // but we verify the call reverts either way.
+        // from + count overflows uint256: checked arithmetic panics before the bounds check.
         bytes memory src = hex"01";
-        vm.expectRevert();
+        vm.expectRevert(stdError.arithmeticError);
         wrapper.copy(src, type(uint256).max, 1);
     }
 

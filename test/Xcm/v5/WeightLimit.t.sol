@@ -10,6 +10,7 @@ import {
 import {WeightLimitCodec as Codec} from "../../../src/Xcm/v5/WeightLimit/WeightLimitCodec.sol";
 import {Weight} from "../../../src/Xcm/v5/Weight/Weight.sol";
 import {Test} from "forge-std/Test.sol";
+import {WeightCodec} from "../../../src/Xcm/v5/Weight/WeightCodec.sol";
 
 contract WeightLimitWrapper {
     function decode(
@@ -54,17 +55,19 @@ contract WeightLimitTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidWeightLimitLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidWeightLimitVariant.selector, 2)
+        );
         wrapper.decode(hex"02");
     }
 
     function testDecodeRevertsOnTruncatedLimited() public {
-        vm.expectRevert();
+        vm.expectRevert(WeightCodec.InvalidWeightLength.selector);
         wrapper.decode(hex"01");
     }
 }

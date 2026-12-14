@@ -9,7 +9,7 @@ import { {{SType}} } from "../Unsigned/{{SType}}.sol";
 library {{Type}} {
     error OffsetOutOfBounds();
 
-	/// @notice Encodes an `{{type}}` into SCALE format ({{size}}-byte two's-complement little-endian).
+    /// @notice Encodes an `{{type}}` into SCALE format ({{size}}-byte two's-complement little-endian).
     /// @param value The signed {{bitsize}}-bit integer to encode.
     /// @return SCALE-encoded byte sequence.
     function encode({{type}} value) internal pure returns (bytes memory) {
@@ -17,9 +17,9 @@ library {{Type}} {
     }
 
     /// @notice Returns the number of bytes that a `{{type}}` would occupy when SCALE-encoded.
-	/// @param data The byte sequence containing the encoded `{{type}}`.
-	/// @param offset The starting index in `data` from which to calculate the encoded size of the `{{type}}`.
-	/// @return The number of bytes that the `{{type}}` would occupy when SCALE-encoded.
+    /// @param data The byte sequence containing the encoded `{{type}}`.
+    /// @param offset The starting index in `data` from which to calculate the encoded size of the `{{type}}`.
+    /// @return The number of bytes that the `{{type}}` would occupy when SCALE-encoded.
     function encodedSizeAt(bytes memory data, uint256 offset) internal pure returns (uint256) {
         return {{SType}}.encodedSizeAt(data, offset);
     }
@@ -43,7 +43,7 @@ library {{Type}} {
         return {{type}}({{SType}}.decodeAt(data, offset));
     }
 
-	/// @notice Converts an {{type}} to little-endian bytes{{size}} (two's complement)
+    /// @notice Converts an {{type}} to little-endian bytes{{size}} (two's complement)
     /// @param value The signed {{bitsize}}-bit integer to convert.
     /// @return result Little-endian byte representation of the input value.
     function toLittleEndian({{type}} value) internal pure returns (bytes{{size}} result) {

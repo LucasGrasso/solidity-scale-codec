@@ -1,6 +1,6 @@
 use staging_xcm::v5::{Location, QueryResponseInfo, Weight};
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     vec![encode_example(

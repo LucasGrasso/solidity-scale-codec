@@ -32,6 +32,7 @@ import {
     kusama
 } from "../../../src/Xcm/v5/NetworkId/NetworkId.sol";
 import {Test} from "forge-std/Test.sol";
+import {UnsignedUtils} from "../../../src/Utils/UnsignedUtils.sol";
 
 contract JunctionWrapper {
     function decode(
@@ -168,18 +169,41 @@ contract JunctionTest is Test {
         wrapper.decode(hex"ff");
     }
 
-    function testDecodeRevertsOnInvalidGeneralKeyPayload() public {
-        vm.expectRevert(Codec.InvalidJunctionPayload.selector);
+    function testDecodeRevertsOnTruncatedGeneralKey() public {
+        // A length, then no key.
+        vm.expectRevert(Codec.InvalidJunctionLength.selector);
         wrapper.decode(hex"0600");
     }
 
-    function testFactoryRevertsOnGeneralKeyLengthZero() public {
-        vm.expectRevert(Codec.InvalidJunctionPayload.selector);
-        wrapper.makeGeneralKey(0, bytes32(0));
+    // Any length decodes, as in polkadot-sdk, which reads at most 32 bytes of the key.
+    function testEncodeDecodeGeneralKeyLengthZero() public view {
+        _assertRoundTrip(
+            wrapper.makeGeneralKey(0, bytes32(0)),
+            hex"06000000000000000000000000000000000000000000000000000000000000000000"
+        );
     }
 
-    function testFactoryRevertsOnGeneralKeyLengthTooLarge() public {
-        vm.expectRevert(Codec.InvalidJunctionPayload.selector);
-        wrapper.makeGeneralKey(33, bytes32(0));
+    function testEncodeDecodeGeneralKeyLengthMax() public view {
+        Junction memory junction = wrapper.makeGeneralKey(
+            255,
+            0x1111111111111111111111111111111111111111111111111111111111111111
+        );
+        _assertRoundTrip(
+            junction,
+            hex"06ff1111111111111111111111111111111111111111111111111111111111111111"
+        );
+        assertEq(Codec.asGeneralKey(junction).length, 255);
+    }
+
+    function testDecodeRevertsOnParachainIdAboveU32() public {
+        // Parachain(2^32): compact big-integer mode, 5-byte payload.
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UnsignedUtils.NumberTooLarge.selector,
+                4294967296,
+                4294967295
+            )
+        );
+        wrapper.decode(hex"00070000000001");
     }
 }

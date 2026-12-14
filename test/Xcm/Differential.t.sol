@@ -119,6 +119,8 @@ import {AssetTransferFilter} from "../../src/Xcm/v5/AssetTransferFilter/AssetTra
 import {Hint} from "../../src/Xcm/v5/Hint/Hint.sol";
 import {PalletInfo} from "../../src/Xcm/v5/PalletInfo/PalletInfo.sol";
 import {Xcm} from "../../src/Xcm/v5/Xcm/Xcm.sol";
+import {Asset} from "../../src/Xcm/v5/Asset/Asset.sol";
+import {Assets} from "../../src/Xcm/v5/Assets/Assets.sol";
 
 /// @dev Reads instruction fields through the `as*` helpers.
 contract InstructionFields {
@@ -142,6 +144,14 @@ contract InstructionFields {
             bytesRead,
             _fields(x)
         );
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function readPadded(bytes memory data) external pure {
+        (Instruction memory x, ) = InstructionCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _fields(x);
     }
 
     function _f(bytes memory field) private pure returns (bytes memory) {
@@ -823,6 +833,30 @@ contract NestedFields {
         );
     }
 
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function junctionPadded(bytes memory data) external pure {
+        (Junction memory x, ) = JunctionCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _junctionFields(x);
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function networkIdPadded(bytes memory data) external pure {
+        (NetworkId memory x, ) = NetworkIdCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _networkIdFields(x);
+    }
+
+    /// @dev Decodes `data`, appends a byte to its payload and reads it with the `as*` helper of its
+    ///      variant, which must reject it.
+    function responsePadded(bytes memory data) external pure {
+        (Response memory x, ) = ResponseCodec.decode(data);
+        x.payload = bytes.concat(x.payload, hex"00");
+        _responseFields(x);
+    }
+
     function networkId(
         bytes memory data
     )
@@ -876,6 +910,21 @@ contract NestedFields {
         return AssetsCodec.encodedSizeAt(data, 0);
     }
 
+    /// @dev Reads the items one by one, skipping the ordering check, and encodes them. Reverts unless the
+    ///      encoder accepts them, and then checks that it gives back `data`.
+    function assetListEncode(bytes memory data) external pure {
+        (uint256 length, uint256 cursor) = Compact.decode(data);
+        Assets memory assets;
+        assets.items = new Asset[](length);
+        for (uint256 i = 0; i < length; ++i) {
+            uint256 n;
+            (assets.items[i], n) = AssetCodec.decodeAt(data, cursor);
+            cursor += n;
+        }
+        require(cursor == data.length);
+        require(keccak256(AssetsCodec.encode(assets)) == keccak256(data));
+    }
+
     function program(
         bytes memory data
     ) external pure returns (bytes memory encoded, uint256 bytesRead) {
@@ -911,7 +960,10 @@ contract NestedFields {
         if (v == JunctionVariant.GeneralKey) return _GeneralKey(x);
         if (v == JunctionVariant.Plurality) return _Plurality(x);
         if (v == JunctionVariant.GlobalConsensus) return _GlobalConsensus(x);
-        if (v == JunctionVariant.OnlyChild) return "";
+        if (v == JunctionVariant.OnlyChild) {
+            JunctionCodec.asOnlyChild(x);
+            return "";
+        }
         revert("unhandled junction variant");
     }
 
@@ -1030,13 +1082,25 @@ contract NestedFields {
             EthereumParams memory p = NetworkIdCodec.asEthereum(x);
             return _f(U64.encode(p.chainId));
         }
+        if (x.variant == NetworkIdVariant.Polkadot)
+            NetworkIdCodec.asPolkadot(x);
+        else if (x.variant == NetworkIdVariant.Kusama)
+            NetworkIdCodec.asKusama(x);
+        else if (x.variant == NetworkIdVariant.BitcoinCore)
+            NetworkIdCodec.asBitcoinCore(x);
+        else if (x.variant == NetworkIdVariant.BitcoinCash)
+            NetworkIdCodec.asBitcoinCash(x);
+        else NetworkIdCodec.asPolkadotBulletin(x);
         return "";
     }
 
     function _responseFields(
         Response memory x
     ) private pure returns (bytes memory) {
-        if (x.variant == ResponseVariant.Null) return "";
+        if (x.variant == ResponseVariant.Null) {
+            ResponseCodec.asNull(x);
+            return "";
+        }
         if (x.variant == ResponseVariant.Assets) {
             return _f(AssetsCodec.encode(ResponseCodec.asAssets(x).assets));
         }
@@ -1108,6 +1172,62 @@ contract DifferentialTest is Test {
         _checkSection(".responses", 6, nestedFields.response);
     }
 
+    function testInstructionAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".instructions",
+            instructionFields.readPadded,
+            InstructionCodec.InvalidInstructionPayload.selector
+        );
+    }
+
+    function testJunctionAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".junctions",
+            nestedFields.junctionPadded,
+            JunctionCodec.InvalidJunctionPayload.selector
+        );
+    }
+
+    function testNetworkIdAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".networkIds",
+            nestedFields.networkIdPadded,
+            NetworkIdCodec.InvalidNetworkIdPayload.selector
+        );
+    }
+
+    function testResponseAsHelpersRejectTrailingBytes() public view {
+        _checkPadded(
+            ".responses",
+            nestedFields.responsePadded,
+            ResponseCodec.InvalidResponsePayload.selector
+        );
+    }
+
+    /// @dev Every case, with one byte added to its payload, must be rejected by its `as*` helper.
+    function _checkPadded(
+        string memory section,
+        function(bytes memory) external pure padded,
+        bytes4 payloadError
+    ) private view {
+        bytes[] memory encoded = vm.parseJsonBytesArray(
+            vm.readFile(FIXTURES),
+            string.concat(section, ".encoded")
+        );
+        for (uint256 i = 0; i < encoded.length; ++i) {
+            (bool ok, bytes memory result) = address(padded.address).staticcall(
+                abi.encodeCall(padded, (encoded[i]))
+            );
+            string memory context = string.concat(
+                section,
+                " case ",
+                vm.toString(i)
+            );
+            assertFalse(ok, context);
+            assertEq(bytes4(result), payloadError, context);
+        }
+    }
+
     function testProgramsMatchReference() public view {
         string memory json = vm.readFile(FIXTURES);
         bytes[] memory encoded = vm.parseJsonBytesArray(
@@ -1150,6 +1270,11 @@ contract DifferentialTest is Test {
             );
             _checkRejection(
                 abi.encodeCall(nestedFields.assetListSize, (encoded[i])),
+                expected,
+                context
+            );
+            _checkRejection(
+                abi.encodeCall(nestedFields.assetListEncode, (encoded[i])),
                 expected,
                 context
             );

@@ -26,6 +26,7 @@ import {
 import {WildFungibility} from "../../../src/Xcm/v5/WildFungibility/WildFungibility.sol";
 import {Location, parent} from "../../../src/Xcm/v5/Location/Location.sol";
 import {Test} from "forge-std/Test.sol";
+import {WildAssetCodec} from "../../../src/Xcm/v5/WildAsset/WildAssetCodec.sol";
 
 contract AssetFilterWrapper {
     function decode(
@@ -91,17 +92,19 @@ contract AssetFilterTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidAssetFilterLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidAssetFilterVariant.selector, 2)
+        );
         wrapper.decode(hex"02");
     }
 
     function testDecodeRevertsOnTruncatedWild() public {
-        vm.expectRevert();
+        vm.expectRevert(WildAssetCodec.InvalidWildAssetLength.selector);
         wrapper.decode(hex"01");
     }
 }

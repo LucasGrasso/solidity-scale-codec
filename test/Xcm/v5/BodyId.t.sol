@@ -89,7 +89,9 @@ contract BodyIdTest is Test {
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidBodyIdVariant.selector, 255)
+        );
         wrapper.decode(hex"ff");
     }
 

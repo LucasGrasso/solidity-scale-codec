@@ -6,9 +6,13 @@ import {
     XcmErrorVariant,
     unit,
     trap,
+    weightLimitReached,
     UnitParams,
-    TrapErrorParams
+    TrapErrorParams,
+    WeightLimitReachedParams,
+    InvalidXcmErrorPayload
 } from "../../../src/Xcm/v5/XcmError/XcmError.sol";
+import {fromParts} from "../../../src/Xcm/v5/Weight/Weight.sol";
 import {XcmErrorCodec as Codec} from "../../../src/Xcm/v5/XcmError/XcmErrorCodec.sol";
 import {Test} from "forge-std/Test.sol";
 
@@ -16,6 +20,19 @@ contract XcmErrorWrapper {
     function decode(bytes memory data) external pure returns (XcmError memory) {
         (XcmError memory result, ) = Codec.decode(data);
         return result;
+    }
+
+    function asWeightLimitReached(
+        bytes memory data
+    ) external pure returns (WeightLimitReachedParams memory) {
+        (XcmError memory result, ) = Codec.decode(data);
+        return Codec.asWeightLimitReached(result);
+    }
+
+    function makeUnit(
+        XcmErrorVariant variant
+    ) external pure returns (XcmError memory) {
+        return unit(UnitParams({variant: variant}));
     }
 }
 
@@ -302,22 +319,73 @@ contract XcmErrorTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
-        wrapper.decode(hex"24");
+        vm.expectRevert(
+            abi.encodeWithSelector(Codec.InvalidXcmErrorVariant.selector, 41)
+        );
+        wrapper.decode(hex"29");
+    }
+
+    // Variants 35 to 40, with vectors from `rust-encoder/output.txt`. The last five have no explicit
+    // index in polkadot-sdk (`xcm::v5::traits::Error`), so they follow `TooManyAssets`.
+    function testEncodeDecodeUnhandledXcmVersion() public view {
+        _assertRoundTrip(
+            unit(UnitParams({variant: XcmErrorVariant.UnhandledXcmVersion})),
+            hex"24"
+        );
+    }
+
+    function testEncodeDecodeWeightLimitReached() public view {
+        _assertRoundTrip(
+            weightLimitReached(
+                WeightLimitReachedParams({weight: fromParts(12, 34)})
+            ),
+            hex"253088"
+        );
+        WeightLimitReachedParams memory params = wrapper.asWeightLimitReached(
+            hex"253088"
+        );
+        assertEq(params.weight.refTime, 12);
+        assertEq(params.weight.proofSize, 34);
+    }
+
+    function testEncodeDecodeBarrier() public view {
+        _assertRoundTrip(
+            unit(UnitParams({variant: XcmErrorVariant.Barrier})),
+            hex"26"
+        );
+    }
+
+    function testEncodeDecodeWeightNotComputable() public view {
+        _assertRoundTrip(
+            unit(UnitParams({variant: XcmErrorVariant.WeightNotComputable})),
+            hex"27"
+        );
+    }
+
+    function testEncodeDecodeExceedsStackLimit() public view {
+        _assertRoundTrip(
+            unit(UnitParams({variant: XcmErrorVariant.ExceedsStackLimit})),
+            hex"28"
+        );
+    }
+
+    function testUnitRejectsWeightLimitReached() public {
+        vm.expectRevert(InvalidXcmErrorPayload.selector);
+        wrapper.makeUnit(XcmErrorVariant.WeightLimitReached);
     }
 
     function testDecodeRevertsOnTruncatedTrapPayload() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"15");
     }
 
     function testDecodeRevertsOnTruncatedTrapPayload2() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidXcmErrorLength.selector);
         wrapper.decode(hex"150102030405");
     }
 }

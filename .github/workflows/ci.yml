@@ -35,6 +35,9 @@ jobs:
       - run: npm ci
       - run: npm run lint:solhint
       - run: npm run format:prettier:check
+      # A bare expectRevert passes on any revert, including one for a different reason.
+      - name: Every expected revert names its error
+        run: "! grep -rn --include='*.sol' 'vm.expectRevert()' test"
 
   generated-code:
     runs-on: ubuntu-latest
@@ -49,6 +52,8 @@ jobs:
       - run: npm run codegen-signed
       - run: npm run codegen-array
       - run: npm run codegen-bytes
+      - run: npm run test:codegen
+      - run: npm run codegen-xcm
       - run: npm run format:prettier
       - name: Fail if the committed files differ from the generator output
         run: |
@@ -84,11 +89,13 @@ jobs:
           cache: npm
       - name: Install Rust
         run: |
-          rustup toolchain install 1.100.1 --profile minimal
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
           rustup default 1.100.1
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-encoder
+      - run: cargo fmt --check
+        working-directory: rust-encoder
       - run: cargo test --release --locked
         working-directory: rust-encoder
       - name: Regenerate the reference encodings
@@ -96,6 +103,9 @@ jobs:
         run: |
           cargo run --release --locked > output.txt
           cargo run --release --locked -- random > ../test/fixtures/xcm_random.json
+          cargo run --release --locked -- limits > ../codegen/xcm/limits.json
+      - name: Check the vectors copied into the tests against the encoder output
+        run: node rust-encoder/check-vectors.ts
       - name: Fail if the committed files differ from the encoder output
         run: |
           git status --short
@@ -107,4 +117,4 @@ jobs:
         run: |
           echo "Seed: $GITHUB_RUN_ID"
           cargo run --release --locked --manifest-path rust-encoder/Cargo.toml -- random "$GITHUB_RUN_ID" > test/fixtures/xcm_random.json
-          npx hardhat test solidity test/Xcm/Differential.t.sol
+          npx hardhat test solidity test/Xcm/Differential*.t.sol

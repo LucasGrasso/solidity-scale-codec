@@ -1,0 +1,50 @@
+{
+  "$comment": "Decoding rules that runtime metadata cannot express. Each rule names the polkadot-sdk code it mirrors (staging-xcm 22.0.0). Limits are not written here: their values come from limits.json, which `rust-encoder` prints from staging-xcm itself, and the limit of a bounded field comes from its type name in the metadata (e.g. `BoundedVec<u8, MaxPalletNameLen>`). A rule with `\"source\": \"library\"` has no counterpart in polkadot-sdk.",
+  "limitErrors": {
+    "$comment": "The error raised when a value exceeds a limit, with the offending length or count as its argument. Limits not listed raise `Invalid<Type>Payload()`.",
+    "MaxPalletNameLen": "PalletNameTooLong(uint256 length)",
+    "MaxPalletsInfo": "TooManyPallets(uint256 count)",
+    "MaxDispatchErrorLen": "MaybeErrorCodeTooLong(uint256 length)",
+    "MAX_INSTRUCTIONS_TO_DECODE": "TooManyInstructions(uint256 count)"
+  },
+  "rules": [
+    {
+      "type": "staging_xcm::v5::asset::Fungibility",
+      "variant": "Fungible",
+      "field": "0",
+      "rule": "nonZero",
+      "error": "ZeroFungibleAmount()",
+      "source": "staging_xcm::v5::asset::Fungibility::decode rejects `Fungible(0)`"
+    },
+    {
+      "type": "staging_xcm::v5::asset::Assets",
+      "field": "0",
+      "rule": "maxLength",
+      "limit": "MAX_ITEMS_IN_ASSETS",
+      "source": "staging_xcm::v5::asset::Assets::decode decodes a `BoundedVec<Asset, ConstU32<MAX_ITEMS_IN_ASSETS>>`"
+    },
+    {
+      "type": "staging_xcm::v5::asset::Assets",
+      "field": "0",
+      "rule": "ordered",
+      "hook": "AssetOrdering.canFollow",
+      "hookFile": "src/Xcm/v5/Assets/AssetOrdering.sol",
+      "error": "AssetsNotSortedAndDeduplicated(uint256 index)",
+      "source": "staging_xcm::v5::asset::Assets::from_sorted_and_deduplicated: each asset must sort strictly after the previous one"
+    },
+    {
+      "type": "staging_xcm::v5::Xcm",
+      "field": "0",
+      "rule": "nesting",
+      "maxDepth": "MAX_XCM_DECODE_DEPTH",
+      "depthError": "XcmNestingTooDeep()",
+      "maxTotal": "MAX_INSTRUCTIONS_TO_DECODE",
+      "source": "staging_xcm::utils::decode_xcm_instructions counts instructions across nested programs. VersionedXcm is decoded with `decode_all_with_depth_limit(MAX_XCM_DECODE_DEPTH)`, where parity-scale-codec adds a level for each Vec of non-primitive items (decode_vec_from_items) and each Box/Arc (decode_wrapped): each Xcm, each list of types and each boxed value."
+    },
+    {
+      "type": "staging_xcm::v5::junctions::Junctions",
+      "rule": "boxed",
+      "source": "staging_xcm::v5::junctions::Junctions holds X1 to X8 as `Arc<[Junction; N]>`, and parity-scale-codec's Arc decoding adds a decoding level (decode_wrapped). The metadata does not show the Arc."
+    }
+  ]
+}

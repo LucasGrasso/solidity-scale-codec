@@ -15,6 +15,7 @@ import {U32Arr} from "../../src/Scale/Array/U32Arr.sol";
 import {U64Arr} from "../../src/Scale/Array/U64Arr.sol";
 import {U128Arr} from "../../src/Scale/Array/U128Arr.sol";
 import {U256Arr} from "../../src/Scale/Array/U256Arr.sol";
+import {Compact} from "../../src/Scale/Compact/Compact.sol";
 
 contract BoolArrWrapper {
     function decode(
@@ -281,19 +282,20 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_BoolArray() public {
         bytes memory data = hex"0801";
-        vm.expectRevert();
+        vm.expectRevert(BoolArr.InvalidBoolArrLength.selector);
         boolArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_BoolArray() public {
-        bytes memory data = hex"";
-        vm.expectRevert();
+        // Two items declared, one present.
+        bytes memory data = hex"0801";
+        vm.expectRevert(BoolArr.InvalidBoolArrLength.selector);
         boolArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_BoolArray() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         boolArrWrapper.decode(data);
     }
 
@@ -340,19 +342,20 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_U8Array() public {
         bytes memory data = hex"0801";
-        vm.expectRevert();
+        vm.expectRevert(U8Arr.InvalidU8ArrLength.selector);
         u8ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_U8Array() public {
-        bytes memory data = hex"";
-        vm.expectRevert();
+        // Two items declared, one present.
+        bytes memory data = hex"0801";
+        vm.expectRevert(U8Arr.InvalidU8ArrLength.selector);
         u8ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_U8Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         u8ArrWrapper.decode(data);
     }
 
@@ -401,19 +404,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_U16Array() public {
         bytes memory data = hex"0411";
-        vm.expectRevert();
+        vm.expectRevert(U16Arr.InvalidU16ArrLength.selector);
         u16ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_U16Array() public {
         bytes memory data = hex"0411";
-        vm.expectRevert();
+        vm.expectRevert(U16Arr.InvalidU16ArrLength.selector);
         u16ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_U16Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         u16ArrWrapper.decode(data);
     }
 
@@ -462,20 +465,20 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_U32Array() public {
         bytes memory data = hex"0811111111";
-        vm.expectRevert();
+        vm.expectRevert(U32Arr.InvalidU32ArrLength.selector);
         u32ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_U32Array() public {
         // compact(1) = 0x04, expects 1 u32 (4 bytes), but only 3 bytes provided
         bytes memory data = hex"04111122";
-        vm.expectRevert();
+        vm.expectRevert(U32Arr.InvalidU32ArrLength.selector);
         u32ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_U32Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         u32ArrWrapper.decode(data);
     }
 
@@ -524,19 +527,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_U64Array() public {
         bytes memory data = hex"0411111111111111";
-        vm.expectRevert();
+        vm.expectRevert(U64Arr.InvalidU64ArrLength.selector);
         u64ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_U64Array() public {
         bytes memory data = hex"0411111111111111";
-        vm.expectRevert();
+        vm.expectRevert(U64Arr.InvalidU64ArrLength.selector);
         u64ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_U64Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         u64ArrWrapper.decode(data);
     }
 
@@ -587,19 +590,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_U128Array() public {
         bytes memory data = hex"04111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(U128Arr.InvalidU128ArrLength.selector);
         u128ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_U128Array() public {
         bytes memory data = hex"04111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(U128Arr.InvalidU128ArrLength.selector);
         u128ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_U128Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         u128ArrWrapper.decode(data);
     }
 
@@ -651,20 +654,20 @@ contract ArrayTest is Test {
     function testMalformedTruncated_U256Array() public {
         bytes
             memory data = hex"0411111111111111111111111111111111111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(U256Arr.InvalidU256ArrLength.selector);
         u256ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_U256Array() public {
         bytes
             memory data = hex"0411111111111111111111111111111111111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(U256Arr.InvalidU256ArrLength.selector);
         u256ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_U256Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         u256ArrWrapper.decode(data);
     }
 
@@ -711,19 +714,20 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_I8Array() public {
         bytes memory data = hex"0801";
-        vm.expectRevert();
+        vm.expectRevert(I8Arr.InvalidI8ArrLength.selector);
         i8ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_I8Array() public {
-        bytes memory data = hex"";
-        vm.expectRevert();
+        // Two items declared, one present.
+        bytes memory data = hex"0801";
+        vm.expectRevert(I8Arr.InvalidI8ArrLength.selector);
         i8ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_I8Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         i8ArrWrapper.decode(data);
     }
 
@@ -772,19 +776,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_I16Array() public {
         bytes memory data = hex"0411";
-        vm.expectRevert();
+        vm.expectRevert(I16Arr.InvalidI16ArrLength.selector);
         i16ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_I16Array() public {
         bytes memory data = hex"0411";
-        vm.expectRevert();
+        vm.expectRevert(I16Arr.InvalidI16ArrLength.selector);
         i16ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_I16Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         i16ArrWrapper.decode(data);
     }
 
@@ -833,19 +837,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_I32Array() public {
         bytes memory data = hex"04111122";
-        vm.expectRevert();
+        vm.expectRevert(I32Arr.InvalidI32ArrLength.selector);
         i32ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_I32Array() public {
         bytes memory data = hex"04111122";
-        vm.expectRevert();
+        vm.expectRevert(I32Arr.InvalidI32ArrLength.selector);
         i32ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_I32Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         i32ArrWrapper.decode(data);
     }
 
@@ -894,19 +898,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_I64Array() public {
         bytes memory data = hex"0411111111111111";
-        vm.expectRevert();
+        vm.expectRevert(I64Arr.InvalidI64ArrLength.selector);
         i64ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_I64Array() public {
         bytes memory data = hex"0411111111111111";
-        vm.expectRevert();
+        vm.expectRevert(I64Arr.InvalidI64ArrLength.selector);
         i64ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_I64Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         i64ArrWrapper.decode(data);
     }
 
@@ -957,19 +961,19 @@ contract ArrayTest is Test {
 
     function testMalformedTruncated_I128Array() public {
         bytes memory data = hex"04111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(I128Arr.InvalidI128ArrLength.selector);
         i128ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_I128Array() public {
         bytes memory data = hex"04111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(I128Arr.InvalidI128ArrLength.selector);
         i128ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_I128Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         i128ArrWrapper.decode(data);
     }
 
@@ -1021,20 +1025,20 @@ contract ArrayTest is Test {
     function testMalformedTruncated_I256Array() public {
         bytes
             memory data = hex"0411111111111111111111111111111111111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(I256Arr.InvalidI256ArrLength.selector);
         i256ArrWrapper.decode(data);
     }
 
     function testMalformedIncompleteElement_I256Array() public {
         bytes
             memory data = hex"0411111111111111111111111111111111111111111111111111111111111111";
-        vm.expectRevert();
+        vm.expectRevert(I256Arr.InvalidI256ArrLength.selector);
         i256ArrWrapper.decode(data);
     }
 
     function testMalformedEmpty_I256Array() public {
         bytes memory data = hex"";
-        vm.expectRevert();
+        vm.expectRevert(Compact.OffsetOutOfBounds.selector);
         i256ArrWrapper.decode(data);
     }
 

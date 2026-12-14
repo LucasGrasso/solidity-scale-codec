@@ -8,74 +8,74 @@ import { {{Type}} } from "../{{metaType}}/{{Type}}.sol";
 /// @notice SCALE-compliant encoder/decoder for the `{{type}}[]` type.
 /// @dev SCALE reference: https://docs.polkadot.com/polkadot-protocol/basics/data-encoding
 library {{Type}}Arr {
-	error Invalid{{Type}}ArrLength();
+    error Invalid{{Type}}ArrLength();
 
-	/// @notice Encodes an `{{type}}[]` into SCALE format.
-	/// @param arr The array of `{{type}}` to encode.
-	/// @return SCALE-encoded byte sequence.
-	function encode({{type}}[] memory arr) internal pure returns (bytes memory) {
-		bytes memory prefix = Compact.encode(arr.length);
-		uint256 prefixLength = prefix.length;
-		uint256 total = prefixLength + arr.length * {{size}};
-		// One spare word, so that storing the last element as a whole word stays in bounds.
-		bytes memory result = new bytes(total + 32);
-		assembly ("memory-safe") {
-			// The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
-			mstore(add(result, 32), mload(add(prefix, 32)))
-			mstore(result, total)
-		}
-		uint256 pos = prefixLength;
-		for (uint256 i = 0; i < arr.length; ++i) {
-			bytes32 element = {{element}};
-			assembly ("memory-safe") {
-				mstore(add(add(result, 32), pos), element)
-			}
-			pos += {{size}};
-		}
-		return result;
-	}
+    /// @notice Encodes an `{{type}}[]` into SCALE format.
+    /// @param arr The array of `{{type}}` to encode.
+    /// @return SCALE-encoded byte sequence.
+    function encode({{type}}[] memory arr) internal pure returns (bytes memory) {
+        bytes memory prefix = Compact.encode(arr.length);
+        uint256 prefixLength = prefix.length;
+        uint256 total = prefixLength + arr.length * {{size}};
+        // One spare word, so that storing the last element as a whole word stays in bounds.
+        bytes memory result = new bytes(total + 32);
+        assembly ("memory-safe") {
+            // The prefix is at most 33 bytes. Elements overwrite anything copied past its end.
+            mstore(add(result, 32), mload(add(prefix, 32)))
+            mstore(result, total)
+        }
+        uint256 pos = prefixLength;
+        for (uint256 i = 0; i < arr.length; ++i) {
+            bytes32 element = {{element}};
+            assembly ("memory-safe") {
+                mstore(add(add(result, 32), pos), element)
+            }
+            pos += {{size}};
+        }
+        return result;
+    }
 
-	/// @notice Returns the number of bytes that a `{{type}}[]` would occupy when SCALE-encoded.
-	/// @param data The byte sequence containing the encoded `{{type}}[]`.
-	/// @param offset The starting index in `data` from which to calculate the encoded size of the `{{type}}[]`.
-	/// @return The number of bytes that the `{{type}}[]` would occupy when SCALE-encoded.
-	function encodedSizeAt(bytes memory data, uint256 offset) internal pure returns (uint256) {
-		(uint256 count, uint256 prefixSize) = Compact.decodeAt(data, offset);
-		uint256 totalSize = prefixSize + (count * {{size}});
-		if (offset + totalSize > data.length) revert Invalid{{Type}}ArrLength();
-		return totalSize;
-	}
+    /// @notice Returns the number of bytes that a `{{type}}[]` would occupy when SCALE-encoded.
+    /// @param data The byte sequence containing the encoded `{{type}}[]`.
+    /// @param offset The starting index in `data` from which to calculate the encoded size of the `{{type}}[]`.
+    /// @return The number of bytes that the `{{type}}[]` would occupy when SCALE-encoded.
+    function encodedSizeAt(bytes memory data, uint256 offset) internal pure returns (uint256) {
+        (uint256 count, uint256 prefixSize) = Compact.decodeAt(data, offset);
+        uint256 totalSize = prefixSize + (count * {{size}});
+        if (offset + totalSize > data.length) revert Invalid{{Type}}ArrLength();
+        return totalSize;
+    }
 
-	/// @notice Decodes an `{{type}}[]` from SCALE format.
-	/// @param data The SCALE-encoded byte sequence.
-	/// @return arr The decoded array of `{{type}}`.
-	/// @return bytesRead The total number of bytes read during decoding.
-	function decode(bytes memory data) 
-		internal pure returns ({{type}}[] memory arr, uint256 bytesRead) 
-	{
-		return decodeAt(data, 0);
-	}
+    /// @notice Decodes an `{{type}}[]` from SCALE format.
+    /// @param data The SCALE-encoded byte sequence.
+    /// @return arr The decoded array of `{{type}}`.
+    /// @return bytesRead The total number of bytes read during decoding.
+    function decode(bytes memory data)
+        internal pure returns ({{type}}[] memory arr, uint256 bytesRead)
+    {
+        return decodeAt(data, 0);
+    }
 
-	/// @notice Decodes an `{{type}}[]` from SCALE format at the specified offset.
-	/// @param data The SCALE-encoded byte sequence.
-	/// @param offset The byte offset to start decoding from.
-	/// @return arr The decoded array of `{{type}}`.
-	/// @return bytesRead The total number of bytes read during decoding.
-	function decodeAt(bytes memory data, uint256 offset) 
-		internal pure returns ({{type}}[] memory arr, uint256 bytesRead) 
-	{
-		(uint256 length, uint256 compactBytes) = Compact.decodeAt(data, offset);
-		uint256 pos = offset + compactBytes;
+    /// @notice Decodes an `{{type}}[]` from SCALE format at the specified offset.
+    /// @param data The SCALE-encoded byte sequence.
+    /// @param offset The byte offset to start decoding from.
+    /// @return arr The decoded array of `{{type}}`.
+    /// @return bytesRead The total number of bytes read during decoding.
+    function decodeAt(bytes memory data, uint256 offset)
+        internal pure returns ({{type}}[] memory arr, uint256 bytesRead)
+    {
+        (uint256 length, uint256 compactBytes) = Compact.decodeAt(data, offset);
+        uint256 pos = offset + compactBytes;
 
-		if (pos + (length * {{size}}) > data.length) revert Invalid{{Type}}ArrLength();
-		
-		arr = new {{type}}[](length);
-		// The bounds of the whole array are checked above.
-		for (uint256 i = 0; i < length; ++i) {
-			arr[i] = {{decode}};
-			pos += {{size}};
-		}
-		
-		bytesRead = pos - offset;
-	}
+        if (pos + (length * {{size}}) > data.length) revert Invalid{{Type}}ArrLength();
+
+        arr = new {{type}}[](length);
+        // The bounds of the whole array are checked above.
+        for (uint256 i = 0; i < length; ++i) {
+            arr[i] = {{decode}};
+            pos += {{size}};
+        }
+
+        bytesRead = pos - offset;
+    }
 }

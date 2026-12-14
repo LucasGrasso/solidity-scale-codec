@@ -5,6 +5,7 @@ import {LittleEndianU16} from "../../LittleEndian/LittleEndianU16.sol";
 import {LittleEndianU32} from "../../LittleEndian/LittleEndianU32.sol";
 import {LittleEndianU256} from "../../LittleEndian/LittleEndianU256.sol";
 import {BytesUtils} from "../../Utils/BytesUtils.sol";
+import {UnsignedUtils} from "../../Utils/UnsignedUtils.sol";
 
 /// @title Compact
 /// @notice SCALE Compact encoding for space-efficient unsigned integer representation
@@ -49,29 +50,76 @@ library Compact {
     /// @param data The byte sequence containing the Compact-encoded value
     /// @param offset The byte offset to start reading from
     /// @return size The total number of bytes occupied by the Compact-encoded value, including the header byte
-    /// @dev Reverts if the offset is out of bounds or if the header byte indicates an invalid encoding mode
+    /// @dev Rejects exactly what `decodeAt` rejects, with the same errors: `OffsetOutOfBounds` if the encoding does
+    ///      not fit in `data`, `NonCanonicalEncoding` if a shorter form exists, and `ValueOutOfRange` if it claims
+    ///      more than 32 bytes. Does not decode valid encodings.
     function encodedSizeAt(
         bytes memory data,
         uint256 offset
     ) internal pure returns (uint256 size) {
-        if (!(offset < data.length)) revert OffsetOutOfBounds();
-        uint8 header;
-        assembly {
-            header := shr(248, mload(add(add(data, 32), offset)))
-        }
-        uint8 mode = header & 0x03;
-        if (mode == MODE_SINGLE) {
-            size = 1;
-        } else if (mode == MODE_TWO) {
-            size = 2;
-        } else if (mode == MODE_FOUR) {
-            size = 4;
-        } else {
-            uint8 m = (header >> 2) + 4;
-            size = 1 + m;
-        }
+        // Validates exactly as `decodeAt` does: a uint256 occupies at most 32 bytes, so the bound only
+        // rejects headers that claim more, which `decodeAt` rejects with `ValueOutOfRange`.
+        return encodedSizeAtBounded(data, offset, 32);
+    }
 
-        if (data.length < offset + size) revert OffsetOutOfBounds();
+    /// @notice Returns the size of the Compact at `offset` without decoding it, rejecting what `decodeAt` rejects
+    ///         and values that do not fit in `maxBytes` bytes (4 to 32).
+    /// @dev Canonical form is checked on the bytes: mode 0b01 needs a non-zero second byte, mode 0b10 a non-zero
+    ///      upper half, big mode a non-zero last byte (and at least 2^30 when it has 4 bytes). On failure it
+    ///      decodes, so the error is the same as `decodeAt` followed by `UnsignedUtils.toU<8*maxBytes>`.
+    /// @param data The byte sequence containing the Compact.
+    /// @param offset The index in `data` where the Compact starts.
+    /// @param maxBytes The width of the target type in bytes, from 4 to 32.
+    /// @return size The number of bytes that the Compact occupies.
+    function encodedSizeAtBounded(
+        bytes memory data,
+        uint256 offset,
+        uint256 maxBytes
+    ) internal pure returns (uint256 size) {
+        bool ok;
+        assembly ("memory-safe") {
+            let len := mload(data)
+            if lt(offset, len) {
+                let word := mload(add(add(data, 32), offset))
+                let header := shr(248, word)
+                switch and(header, 3)
+                case 0 {
+                    size := 1
+                    ok := 1
+                }
+                case 1 {
+                    size := 2
+                    ok := byte(1, word)
+                }
+                case 2 {
+                    size := 4
+                    ok := and(shr(224, word), 0xffff)
+                }
+                default {
+                    let m := add(shr(2, header), 4)
+                    size := add(m, 1)
+                    // The last payload byte. It is outside `word` when the payload has 32 bytes.
+                    let msb := shr(
+                        248,
+                        mload(add(add(data, 32), add(offset, m)))
+                    )
+                    ok := and(
+                        iszero(gt(m, maxBytes)),
+                        and(gt(msb, 0), or(gt(m, 4), gt(msb, 0x3f)))
+                    )
+                }
+                if gt(add(offset, size), len) {
+                    ok := 0
+                }
+            }
+        }
+        if (!ok) {
+            (uint256 value, ) = decodeAt(data, offset);
+            revert UnsignedUtils.NumberTooLarge(
+                value,
+                type(uint256).max >> (256 - maxBytes * 8)
+            );
+        }
     }
 
     ///@notice Decodes a uint256 value from SCALE Compact format
@@ -184,9 +232,9 @@ library Compact {
             );
     }
 
-    /// @dev Calculate minimum bytes needed to represent value in big-int mode (excluding header)
+    /// @dev Calculate minimum bytes needed to represent value in big-int mode (excluding header).
+    ///      Only called for values of at least 2^30, so the result is at least 4.
     function _bytesNeeded(uint256 value) private pure returns (uint8 n) {
-        if (value == 0) return 1;
         uint256 tmp = value;
         while (tmp > 0) {
             tmp >>= 8;
@@ -195,18 +243,14 @@ library Compact {
     }
 
     /// @dev Asserts that the decoded value is using the canonical encoding for its mode
-    ///      This ensures that values are not encoded in a longer format than necessary
+    ///      This ensures that values are not encoded in a longer format than necessary.
+    ///      Each mode's payload is too narrow to reach the next mode's lower bound (6, 14 and 30 bits), so
+    ///      only the lower bounds can fail.
     function _assertCanonicalEncoding(uint256 value, uint8 mode) private pure {
-        if (mode == MODE_SINGLE && value >= SINGLE_BYTE_BOUND)
+        if (mode == MODE_TWO && value < SINGLE_BYTE_BOUND)
             revert NonCanonicalEncoding();
-        if (
-            mode == MODE_TWO &&
-            (value < SINGLE_BYTE_BOUND || value >= TWO_BYTE_BOUND)
-        ) revert NonCanonicalEncoding();
-        if (
-            mode == MODE_FOUR &&
-            (value < TWO_BYTE_BOUND || value >= FOUR_BYTE_BOUND)
-        ) revert NonCanonicalEncoding();
+        if (mode == MODE_FOUR && value < TWO_BYTE_BOUND)
+            revert NonCanonicalEncoding();
         if (mode == MODE_BIG && value < FOUR_BYTE_BOUND)
             revert NonCanonicalEncoding();
     }

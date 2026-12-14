@@ -1,6 +1,6 @@
 use staging_xcm::v5::{BodyId, BodyPart, Junction, NetworkId};
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     vec![
@@ -39,6 +39,21 @@ pub fn samples() -> Vec<Example> {
                     1, 2, 3, 4, 0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
                     0x88, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 ],
+            },
+        ),
+        // Any length decodes, also outside 1 to 32.
+        encode_example(
+            "junction_general_key_length_zero",
+            Junction::GeneralKey {
+                length: 0,
+                data: [0; 32],
+            },
+        ),
+        encode_example(
+            "junction_general_key_length_max",
+            Junction::GeneralKey {
+                length: u8::MAX,
+                data: [0x11; 32],
             },
         ),
         encode_example("junction_only_child", Junction::OnlyChild),

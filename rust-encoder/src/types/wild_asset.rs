@@ -1,6 +1,6 @@
 use staging_xcm::v5::{AssetId, Location, WildAsset, WildFungibility};
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     let asset_id = AssetId(Location::parent());

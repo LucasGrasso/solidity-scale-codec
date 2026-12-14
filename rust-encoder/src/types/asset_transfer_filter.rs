@@ -2,7 +2,7 @@ use staging_xcm::v5::{
     Asset, AssetFilter, AssetId, AssetTransferFilter, Assets, Fungibility, Location, WildAsset,
 };
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     let asset_id = AssetId(Location::parent());

@@ -219,8 +219,9 @@ contract GasBenchmark is Test {
 
     // ===== Other lists =====
 
+    // The same lists as `_assetsDecode`: encoding rejects lists that are not in order.
     function _assetsEncode(uint256 count) private view {
-        Assets memory assets = Assets({items: new Asset[](count)});
+        (Assets memory assets, ) = AssetsCodec.decode(_orderedAssets(count));
         uint256 start = gasleft();
         AssetsCodec.encode(assets);
         _log(string.concat("AssetsCodec.encode/", vm.toString(count)), start);
@@ -531,12 +532,18 @@ contract GasBenchmark is Test {
     // ===== Asset lists =====
 
     // Distinct fungible assets in ascending order: `parents` increases along the list.
-    function _assetsDecode(uint256 count) private view {
-        bytes memory data = Compact.encode(count);
+    function _orderedAssets(
+        uint256 count
+    ) private pure returns (bytes memory data) {
+        data = Compact.encode(count);
         for (uint256 i = 0; i < count; ++i) {
             // parents, Here, Fungible(1)
             data = bytes.concat(data, bytes1(uint8(i)), hex"000004");
         }
+    }
+
+    function _assetsDecode(uint256 count) private view {
+        bytes memory data = _orderedAssets(count);
         uint256 start = gasleft();
         AssetsCodec.decode(data);
         _log(string.concat("AssetsCodec.decode/", vm.toString(count)), start);

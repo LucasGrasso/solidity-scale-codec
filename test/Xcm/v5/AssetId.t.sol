@@ -5,6 +5,7 @@ import {AssetId} from "../../../src/Xcm/v5/AssetId/AssetId.sol";
 import {parent} from "../../../src/Xcm/v5/Location/Location.sol";
 import {AssetIdCodec as Codec} from "../../../src/Xcm/v5/AssetId/AssetIdCodec.sol";
 import {Test} from "forge-std/Test.sol";
+import {JunctionsCodec} from "../../../src/Xcm/v5/Junctions/JunctionsCodec.sol";
 
 contract AssetIdWrapper {
     function decode(
@@ -32,12 +33,17 @@ contract AssetIdTest is Test {
     }
 
     function testDecodeRevertsOnTruncatedPayload() public {
-        vm.expectRevert();
+        vm.expectRevert(JunctionsCodec.InvalidJunctionsLength.selector);
         wrapper.decode(hex"01");
     }
 
     function testDecodeRevertsOnInvalidInteriorCount() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                JunctionsCodec.InvalidJunctionsCount.selector,
+                9
+            )
+        );
         wrapper.decode(hex"0009");
     }
 }

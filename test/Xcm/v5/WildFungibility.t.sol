@@ -42,12 +42,17 @@ contract WildFungibilityTest is Test {
 
     // Negative tests
     function testDecodeRevertsOnEmptyInput() public {
-        vm.expectRevert();
+        vm.expectRevert(Codec.InvalidWildFungibilityLength.selector);
         wrapper.decode(hex"");
     }
 
     function testDecodeRevertsOnInvalidVariant() public {
-        vm.expectRevert();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                Codec.InvalidWildFungibilityVariant.selector,
+                2
+            )
+        );
         wrapper.decode(hex"02");
     }
 }

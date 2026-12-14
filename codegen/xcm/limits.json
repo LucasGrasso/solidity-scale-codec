@@ -1,0 +1,10 @@
+{
+  "MAX_XCM_DECODE_DEPTH": 8,
+  "MAX_INSTRUCTIONS_TO_DECODE": 100,
+  "MAX_ITEMS_IN_ASSETS": 20,
+  "MaxPalletNameLen": 48,
+  "MaxPalletsInfo": 64,
+  "MaxAssetTransferFilters": 6,
+  "MaxDispatchErrorLen": 128,
+  "HintNumVariants": 1
+}

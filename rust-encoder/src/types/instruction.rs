@@ -1,10 +1,10 @@
+use staging_xcm::v5::Error as XcmError;
 use staging_xcm::v5::{
     Asset, AssetFilter, AssetId, Assets, Fungibility, Instruction, Junction, Junctions, Location,
     MaybeErrorCode, NetworkId, OriginKind, QueryResponseInfo, Response, Weight, WeightLimit, Xcm,
 };
-use staging_xcm::v5::Error as XcmError;
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     let empty_assets = Assets::from(vec![]);

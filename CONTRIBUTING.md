@@ -102,9 +102,9 @@ All PRs run the following checks automatically:
 - **Tests** — `npm test` via Hardhat
 - **Docs build** — `npm run docs:build` to verify documentation compiles
 - **Lint and format** — `npm run lint:solhint` and `npm run format:prettier:check`
-- **Generated code** — the `codegen-*` scripts followed by `npm run format:prettier` must leave no changes. Edit the templates or generators in `codegen/`, not their output.
+- **Generated code** — the `codegen-*` scripts followed by `npm run format:prettier` must leave no changes. Edit the templates or generators in `codegen/`, not their output. The XCM codecs in `src/Xcm`, and the tests every codec must pass (`test/Xcm/VariantRejection.t.sol`, `test/Xcm/Properties.t.sol`), are generated from runtime metadata; see [codegen/xcm/README.md](https://github.com/LucasGrasso/solidity-scale-codec/blob/main/codegen/xcm/README.md).
 - **Formal verification** — `halmos --root . --loop 32`
-- **Rust oracle** — `rust-encoder/output.txt` and `test/fixtures/xcm_random.json` must match the encoder output (see [rust-encoder/README.md](https://github.com/LucasGrasso/solidity-scale-codec/blob/main/rust-encoder/README.md)), and the differential tests must pass on a fresh seed
+- **Rust oracle** — `cargo fmt --check` in `rust-encoder`; `rust-encoder/output.txt`, `codegen/xcm/limits.json` and `test/fixtures/xcm_random.json` must match the encoder output (see [rust-encoder/README.md](https://github.com/LucasGrasso/solidity-scale-codec/blob/main/rust-encoder/README.md)), and the differential tests must pass on a fresh seed
 
 All of them must pass before a PR can be merged. The same checks run on every push to `main`, and nothing is published unless they pass.
 

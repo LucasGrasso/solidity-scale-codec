@@ -1,6 +1,6 @@
-use staging_xcm::v5::Error as XcmError;
+use staging_xcm::v5::{Error as XcmError, Weight};
 
-use super::common::{encode_example, Example};
+use super::common::{Example, encode_example};
 
 pub fn samples() -> Vec<Example> {
     vec![
@@ -47,6 +47,10 @@ pub fn samples() -> Vec<Example> {
         encode_example("xcm_error_not_holding_fees", XcmError::NotHoldingFees),
         encode_example("xcm_error_too_expensive", XcmError::TooExpensive),
         encode_example("xcm_error_trap", XcmError::Trap(9)),
+        encode_example(
+            "xcm_error_trap_large",
+            XcmError::Trap(0x0807_0605_0403_0201),
+        ),
         encode_example("xcm_error_expectation_false", XcmError::ExpectationFalse),
         encode_example("xcm_error_pallet_not_found", XcmError::PalletNotFound),
         encode_example("xcm_error_name_mismatch", XcmError::NameMismatch),
@@ -66,5 +70,20 @@ pub fn samples() -> Vec<Example> {
         encode_example("xcm_error_no_permission", XcmError::NoPermission),
         encode_example("xcm_error_unanchored", XcmError::Unanchored),
         encode_example("xcm_error_not_depositable", XcmError::NotDepositable),
+        encode_example("xcm_error_too_many_assets", XcmError::TooManyAssets),
+        encode_example(
+            "xcm_error_unhandled_xcm_version",
+            XcmError::UnhandledXcmVersion,
+        ),
+        encode_example(
+            "xcm_error_weight_limit_reached",
+            XcmError::WeightLimitReached(Weight::from_parts(12, 34)),
+        ),
+        encode_example("xcm_error_barrier", XcmError::Barrier),
+        encode_example(
+            "xcm_error_weight_not_computable",
+            XcmError::WeightNotComputable,
+        ),
+        encode_example("xcm_error_exceeds_stack_limit", XcmError::ExceedsStackLimit),
     ]
 }
